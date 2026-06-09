@@ -1,0 +1,45 @@
+{{define "admin_audit"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Journal d'audit</h1>
+        <p class="muted">200 entrées les plus récentes</p>
+    </div>
+</section>
+
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Utilisateur</th>
+                <th>Action</th>
+                <th>Cible</th>
+                <th>Détails</th>
+                <th>IP</th>
+            </tr>
+        </thead>
+        <tbody>
+        {{range .Entries}}
+            <tr>
+                <td class="muted">{{.CreatedAt.Format "02/01/2006 15:04:05"}}</td>
+                <td>
+                    {{if .UserID.Valid}}
+                        {{with index $.Users .UserID.Int64}}{{.Email}}{{else}}<em>(supprimé #{{$.UserID.Int64}})</em>{{end}}
+                    {{else}}
+                        <em>—</em>
+                    {{end}}
+                </td>
+                <td><code>{{.Action}}</code></td>
+                <td>{{.Target}}</td>
+                <td class="muted">{{.Details}}</td>
+                <td class="muted">{{.IP}}</td>
+            </tr>
+        {{else}}
+            <tr><td colspan="6" class="muted">Aucune entrée.</td></tr>
+        {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}

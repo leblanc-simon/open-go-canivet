@@ -1,0 +1,81 @@
+{{define "admin_users"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Gestion des utilisateurs</h1>
+        <p class="muted">{{if not .HasSMTP}}⚠ SMTP non configuré — les mots de passe initiaux ne seront pas envoyés par email.{{end}}</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<div class="card">
+    <h2>Créer un utilisateur</h2>
+    <form method="post" action="/admin/users" class="form-inline">
+        <input type="email" name="email" placeholder="email@exemple.fr" required>
+        <select name="role">
+            <option value="judge">Juge</option>
+            <option value="admin">Administrateur</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Créer</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Comptes existants</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Email</th>
+                <th>Rôle</th>
+                <th>Actif</th>
+                <th>2FA</th>
+                <th>Dernière connexion</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        {{range .Users}}
+            <tr>
+                <td>{{.Email}}</td>
+                <td>
+                    <form method="post" action="/admin/users/{{.ID}}/update" class="form-inline-tight">
+                        <select name="role">
+                            <option value="admin"{{if eq (printf "%s" .Role) "admin"}} selected{{end}}>admin</option>
+                            <option value="judge"{{if eq (printf "%s" .Role) "judge"}} selected{{end}}>judge</option>
+                        </select>
+                        <label>
+                            <input type="checkbox" name="is_active" value="1"{{if .IsActive}} checked{{end}}> actif
+                        </label>
+                        <button type="submit" class="btn btn-ghost btn-small">Enregistrer</button>
+                    </form>
+                </td>
+                <td>{{if .IsActive}}✓{{else}}—{{end}}</td>
+                <td>
+                    {{if .TOTPEnabled}}TOTP{{end}}
+                    {{if .EmailOTPEnabled}}{{if .TOTPEnabled}} + {{end}}email{{end}}
+                    {{if not .HasMFAMethod}}—{{end}}
+                </td>
+                <td class="muted">
+                    {{if .LastLogin.Valid}}{{.LastLogin.Time.Format "02/01/2006 15:04"}}{{else}}—{{end}}
+                </td>
+                <td class="row-actions">
+                    <form method="post" action="/admin/users/{{.ID}}/reset-password" class="form-inline-tight">
+                        <button type="submit" class="btn btn-ghost btn-small">Reset MDP</button>
+                    </form>
+                    <form method="post" action="/admin/users/{{.ID}}/mfa-reset" class="form-inline-tight">
+                        <button type="submit" class="btn btn-ghost btn-small">Reset 2FA</button>
+                    </form>
+                    <form method="post" action="/admin/users/{{.ID}}/delete" class="form-inline-tight"
+                          data-confirm="Supprimer définitivement {{.Email}} ?">
+                        <button type="submit" class="btn btn-ghost btn-small">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+        {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}

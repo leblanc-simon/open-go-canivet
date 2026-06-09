@@ -1,0 +1,119 @@
+{{define "public_report"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header no-print">
+    <div>
+        <h1>{{.Event.Name}}</h1>
+        <p class="muted">{{frenchDate .Event.EventDate}}{{if .Event.EditionNumber}} · {{.Event.EditionNumber}}{{"e"}} édition{{end}} · rapport public · généré le {{.Report.GeneratedAt.Format "02/01/2006 à 15:04"}}</p>
+    </div>
+    <div class="header-actions">
+        <label class="filter-toggle"><input type="checkbox" id="filter-done"> Masquer traités</label>
+        <button type="button" class="btn btn-ghost" id="print-btn">🖨 Imprimer</button>
+    </div>
+</section>
+
+<div id="ws-banner" class="ws-banner no-print" hidden></div>
+
+<div class="report-header print-only">
+    <h1>{{.Event.Name}}</h1>
+    <p>{{frenchDate .Event.EventDate}}{{if .Event.EditionNumber}} — {{.Event.EditionNumber}}{{"e"}} édition{{end}}</p>
+</div>
+
+<div id="report-root"
+     data-event-id="{{.Event.ID}}"
+     data-public-token="{{.Token}}"
+     data-state-url="/public/{{.Token}}/report/state"
+     data-report-url="/public/{{.Token}}/report"
+     data-ws-path="/ws/public/{{.Token}}">
+
+<section class="report-summary no-print">
+    <h2>Sommaire</h2>
+    <ol class="summary-list">
+        {{range .Summary}}
+        <li class="sev-{{.Severity}}">
+            <a href="#{{.Anchor}}">{{.Title}}</a>
+            <span class="count-badge">{{.Count}}</span>
+        </li>
+        {{end}}
+    </ol>
+</section>
+
+{{range .Report.Sections}}
+<section class="report-section sev-{{.Severity}}" id="sec-{{.CheckType}}">
+    <header class="section-header">
+        <h2>{{.Title}}</h2>
+        {{if .Subtitle}}<p class="muted">{{.Subtitle}}</p>{{end}}
+        {{if .Note}}<p class="note">ℹ {{.Note}}</p>{{end}}
+        <p class="section-count">{{len .Rows}} élément{{if gt (len .Rows) 1}}s{{end}}{{if .Subsections}} (+ sous-sections){{end}}</p>
+    </header>
+
+    {{if .Rows}}
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th class="col-done no-print">Traité</th>
+                {{range .Columns}}<th>{{.}}</th>{{end}}
+                <th class="col-comment no-print">Commentaire</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{$ct := .CheckType}}
+            {{range .Rows}}
+            <tr data-check-type="{{$ct}}" data-item-key="{{.ItemKey}}"{{if .Severity}} class="row-sev-{{.Severity}}{{if .Checked}} row-done{{end}}"{{else if .Checked}} class="row-done"{{end}}>
+                <td class="col-done no-print"><input type="checkbox" class="state-check"{{if .Checked}} checked{{end}}></td>
+                {{range .Cells}}<td>{{.}}</td>{{end}}
+                <td class="col-comment no-print"><textarea class="state-comment" rows="1" placeholder="Commentaire…">{{.Comment}}</textarea></td>
+            </tr>
+            {{if .Comment}}
+            <tr class="row-comment print-only">
+                <td colspan="{{add (len .Cells) 2}}"><em>{{.Comment}}</em></td>
+            </tr>
+            {{end}}
+            {{end}}
+        </tbody>
+    </table>
+    {{else if not .Subsections}}
+    <p class="empty-section muted">{{.EmptyText}}</p>
+    {{end}}
+
+    {{range .Subsections}}
+    {{$subct := .CheckType}}
+    <div class="subsection sev-{{.Severity}}">
+        <h3>{{.Title}}</h3>
+        {{if .Rows}}
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th class="col-done no-print">Traité</th>
+                    {{range .Columns}}<th>{{.}}</th>{{end}}
+                    <th class="col-comment no-print">Commentaire</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Rows}}
+                <tr data-check-type="{{$subct}}" data-item-key="{{.ItemKey}}"{{if .Severity}} class="row-sev-{{.Severity}}{{if .Checked}} row-done{{end}}"{{else if .Checked}} class="row-done"{{end}}>
+                    <td class="col-done no-print"><input type="checkbox" class="state-check"{{if .Checked}} checked{{end}}></td>
+                    {{range .Cells}}<td>{{.}}</td>{{end}}
+                    <td class="col-comment no-print"><textarea class="state-comment" rows="1" placeholder="Commentaire…">{{.Comment}}</textarea></td>
+                </tr>
+                {{if .Comment}}
+                <tr class="row-comment print-only">
+                    <td colspan="{{add (len .Cells) 2}}"><em>{{.Comment}}</em></td>
+                </tr>
+                {{end}}
+                {{end}}
+            </tbody>
+        </table>
+        {{else}}
+        <p class="empty-section muted">{{.EmptyText}}</p>
+        {{end}}
+    </div>
+    {{end}}
+</section>
+{{end}}
+
+</div>
+
+<script src="/static/js/ws-client.js"></script>
+<script src="/static/js/report.js"></script>
+{{end}}

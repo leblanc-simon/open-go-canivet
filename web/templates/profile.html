@@ -1,0 +1,44 @@
+{{define "profile"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Mon compte</h1>
+        <p class="muted">{{.User.Email}} — Rôle : {{.User.Role}}</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<div class="card">
+    <h2>Mot de passe</h2>
+    <p class="muted">Modifiez votre mot de passe régulièrement.</p>
+    <a href="/profile/password" class="btn btn-ghost">Changer le mot de passe</a>
+</div>
+
+<div class="card">
+    <h2>Authentification à 2 facteurs</h2>
+    <p class="muted">Au moins une méthode doit rester active.</p>
+
+    <h3>Application d'authentification (TOTP)</h3>
+    {{if .TOTPEnabled}}
+        <p>✓ TOTP activée.</p>
+        <form method="post" action="/profile/totp/disable">
+            <button type="submit" class="btn btn-ghost">Désactiver TOTP</button>
+        </form>
+    {{else}}
+        <a href="/profile/totp/setup" class="btn btn-primary">Configurer TOTP</a>
+    {{end}}
+
+    <h3 style="margin-top:1.5em">Code par email</h3>
+    {{if .EmailOTPEnabled}}
+        <p>✓ Code par email activé.</p>
+        <form method="post" action="/profile/email-otp/disable">
+            <button type="submit" class="btn btn-ghost">Désactiver l'OTP email</button>
+        </form>
+    {{else}}
+        <a href="/profile/email-otp" class="btn btn-primary">Configurer l'OTP email</a>
+    {{end}}
+</div>
+{{end}}

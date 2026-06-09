@@ -1,0 +1,51 @@
+{{define "index"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Événements</h1>
+        <p class="muted">Chaque événement est isolé : import, horaires, rapport, partage.</p>
+    </div>
+    <a class="btn btn-primary" href="/events/new">+ Nouvel événement</a>
+</section>
+
+{{if .Flash}}
+<div class="flash">{{.Flash}}</div>
+{{end}}
+
+{{if .Events}}
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Édition</th>
+            <th>Date</th>
+            <th>Créé le</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Events}}
+        <tr>
+            <td><a href="/events/{{.ID}}">{{.Name}}</a></td>
+            <td>{{if .EditionNumber}}{{.EditionNumber}}{{else}}—{{end}}</td>
+            <td>{{frenchDate .EventDate}}</td>
+            <td>{{.CreatedAt.Format "02/01/2006 15:04"}}</td>
+            <td class="row-actions">
+                <a class="btn btn-ghost" href="/events/{{.ID}}">Ouvrir</a>
+                <form method="post" action="/events/{{.ID}}/delete" data-confirm="Supprimer définitivement cet événement ?">
+                    <button type="submit" class="btn btn-danger-ghost">Supprimer</button>
+                </form>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{else}}
+<div class="empty-state">
+    <h2>Aucun événement</h2>
+    <p class="muted">Commencez par créer un événement pour y importer les inscriptions.</p>
+    <a class="btn btn-primary" href="/events/new">Créer un événement</a>
+</div>
+{{end}}
+{{end}}

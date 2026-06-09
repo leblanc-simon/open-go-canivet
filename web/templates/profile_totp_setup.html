@@ -1,0 +1,31 @@
+{{define "profile_totp_setup"}}{{template "layout_blank" .}}{{end}}
+
+{{define "content"}}
+<section class="card auth-card">
+    <h2>Configurer TOTP</h2>
+    <p class="muted">
+        Scannez le QR code avec votre application d'authentification (Google
+        Authenticator, Authy, Aegis, etc.) puis saisissez le code à 6 chiffres
+        affiché pour confirmer.
+    </p>
+    {{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+    {{if .QRData}}
+    <p style="text-align:center">
+        <img src="{{.QRData}}" alt="QR code TOTP" style="max-width:200px">
+    </p>
+    {{end}}
+    <p class="muted" style="word-break:break-all">
+        Secret manuel : <code>{{.Secret}}</code>
+    </p>
+
+    <form method="post" action="/profile/totp/enable" class="form-stack">
+        <label>
+            Code à 6 chiffres
+            <input type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required autofocus>
+        </label>
+        <button type="submit" class="btn btn-primary">Activer TOTP</button>
+        <a href="/profile/mfa-setup" class="btn btn-ghost">Annuler</a>
+    </form>
+</section>
+{{end}}

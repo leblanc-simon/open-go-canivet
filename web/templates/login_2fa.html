@@ -1,0 +1,50 @@
+{{define "login_2fa"}}{{template "layout_blank" .}}{{end}}
+
+{{define "content"}}
+<section class="card auth-card">
+    <h2>Vérification 2FA</h2>
+    {{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+    {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+    {{if .CodeSent}}<div class="flash">Un code vient d'être envoyé à votre adresse email.</div>{{end}}
+
+    {{if and .TOTPEnabled .EmailEnabled}}
+    <p class="muted">Choisissez la méthode :</p>
+    {{end}}
+
+    {{if .TOTPEnabled}}
+    <form method="post" action="/login/2fa" class="form-stack">
+        <input type="hidden" name="method" value="totp">
+        <input type="hidden" name="next" value="{{.Next}}">
+        <label>
+            Code TOTP (application d'authentification)
+            <input type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required autofocus>
+        </label>
+        <button type="submit" class="btn btn-primary">Valider TOTP</button>
+    </form>
+    {{end}}
+
+    {{if .EmailEnabled}}
+    <hr style="margin:1.5em 0">
+    {{if not .CodeSent}}
+    <form method="post" action="/login/2fa/send-mail">
+        <p class="muted">Recevoir un code par email à {{.EmailMasked}}</p>
+        <button type="submit" class="btn btn-ghost">Envoyer un code par email</button>
+    </form>
+    {{end}}
+    {{if .CodeSent}}
+    <form method="post" action="/login/2fa" class="form-stack">
+        <input type="hidden" name="method" value="email">
+        <input type="hidden" name="next" value="{{.Next}}">
+        <label>
+            Code reçu par email ({{.EmailMasked}})
+            <input type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required autofocus>
+        </label>
+        <button type="submit" class="btn btn-primary">Valider le code email</button>
+    </form>
+    <form method="post" action="/login/2fa/send-mail" style="margin-top:1em">
+        <button type="submit" class="btn btn-ghost btn-small">Renvoyer un code</button>
+    </form>
+    {{end}}
+    {{end}}
+</section>
+{{end}}

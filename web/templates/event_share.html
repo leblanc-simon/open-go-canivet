@@ -1,0 +1,41 @@
+{{define "event_share"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>{{.Event.Name}} — Partage</h1>
+        <p class="muted">{{frenchDate .Event.EventDate}}{{if .Event.EditionNumber}} · {{.Event.EditionNumber}}{{"e"}} édition{{end}}</p>
+    </div>
+    <div class="header-actions">
+        <a class="btn btn-ghost" href="/events/{{.Event.ID}}/report">← Rapport</a>
+    </div>
+</section>
+
+<nav class="tabs">
+    <a class="tab" href="/events/{{.Event.ID}}">Import</a>
+    <a class="tab" href="/events/{{.Event.ID}}/schedule">Horaires</a>
+    <a class="tab" href="/events/{{.Event.ID}}/inscriptions">Inscriptions</a>
+    <a class="tab" href="/events/{{.Event.ID}}/report">Rapport</a>
+    <a class="tab tab-active" href="/events/{{.Event.ID}}/share">Partage</a>
+</nav>
+
+<div class="card">
+    <h2>URL publique</h2>
+    <p class="muted">Toute personne avec ce lien peut lire ET cocher les éléments du rapport. La modification des métadonnées, horaires et inscriptions reste réservée à l'écran admin.</p>
+
+    <div class="share-url">
+        <input type="text" id="share-url-input" readonly value="{{.PublicURL}}">
+        <button type="button" class="btn btn-primary" id="btn-copy">Copier</button>
+        <a class="btn btn-ghost" href="{{.PublicURL}}" target="_blank" rel="noopener">Ouvrir</a>
+    </div>
+
+    {{if .QRDataURL}}
+    <div class="share-qr">
+        <img src="{{.QRDataURL}}" alt="QR code vers l'URL publique" width="240" height="240">
+        <p class="muted">Scannez avec un téléphone pour ouvrir l'URL publique.</p>
+    </div>
+    {{end}}
+</div>
+
+<script src="/static/js/event_share.js"></script>
+{{end}}

@@ -1,0 +1,56 @@
+{{define "layout"}}<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} — Canivet</title>
+    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="/static/css/print.css">
+</head>
+<body>
+    <header class="site-header">
+        <a href="/" class="site-brand">🐕 Canivet</a>
+        <nav class="site-nav">
+            <a href="/">Événements</a>
+            <a href="/referentiels/breeds">Référentiels</a>
+            <a href="/business-rules">Règles</a>
+            <a href="/admin/users">Utilisateurs</a>
+            <a href="/admin/audit">Audit</a>
+            <a href="/admin/dpo-export">Export RGPD</a>
+        </nav>
+        <nav class="site-nav user-nav">
+            <a href="/profile">Mon compte</a>
+            <form method="post" action="/logout" class="form-inline-tight">
+                <button type="submit" class="btn btn-ghost">Déconnexion</button>
+            </form>
+        </nav>
+    </header>
+    <main class="site-main">
+        {{template "content" .}}
+    </main>
+    <footer class="site-footer">
+        <span>Canivet — contrôle des inscriptions canicross</span>
+        <a href="/legal">Informations RGPD</a>
+    </footer>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
+{{end}}
+
+{{define "layout_blank"}}<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} — Canivet</title>
+    <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="auth-body">
+    <main class="auth-main">
+        <h1 class="auth-brand">🐕 Canivet</h1>
+        {{template "content" .}}
+    </main>
+    <footer class="auth-footer"><a href="/legal">Informations RGPD</a></footer>
+</body>
+</html>
+{{end}}

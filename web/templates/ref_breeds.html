@@ -1,0 +1,58 @@
+{{define "ref_breeds"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+{{refNav "breeds"}}
+
+<section class="page-header">
+    <div>
+        <h1>Races catégorisées</h1>
+        <p class="muted">Patterns à rechercher dans le champ race d'un chien inscrit (insensible à la casse/accents).</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<details class="card" open>
+    <summary><strong>Ajouter une race</strong></summary>
+    <form method="post" action="/referentiels/breeds" class="form-grid">
+        <label>Pattern (en minuscules)<input type="text" name="breed_pattern" required placeholder="ex. staffordshire terrier"></label>
+        <label>Catégorie
+            <select name="category" required>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="1_ou_2">1 ou 2</option>
+            </select>
+        </label>
+        <label>Texte affiché<input type="text" name="categorization_text" placeholder="ex. Cat. 2 si LOF / Cat. 1 si non LOF"></label>
+        <label>Notes<input type="text" name="notes"></label>
+        <button class="btn btn-primary" type="submit">Ajouter</button>
+    </form>
+</details>
+
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr><th>Pattern</th><th>Catégorie</th><th>Texte</th><th>Notes</th><th></th></tr>
+        </thead>
+        <tbody>
+            {{range .Breeds}}
+            <tr>
+                <td><code>{{.BreedPattern}}</code></td>
+                <td>{{.Category}}</td>
+                <td>{{.CategorizationText}}</td>
+                <td class="muted">{{.Notes}}</td>
+                <td class="row-actions">
+                    <form method="post" action="/referentiels/breeds/{{.ID}}/delete" data-confirm="Supprimer ?">
+                        <button class="btn btn-danger-ghost">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="5" class="muted" style="text-align:center">Aucune race enregistrée.</td></tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+

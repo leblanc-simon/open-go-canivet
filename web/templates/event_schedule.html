@@ -1,0 +1,72 @@
+{{define "event_schedule"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>{{.Event.Name}} — Horaires</h1>
+        <p class="muted">{{frenchDate .Event.EventDate}} · saisir l'heure de départ de chaque course</p>
+    </div>
+    <a class="btn btn-ghost" href="/events/{{.Event.ID}}">← Import</a>
+</section>
+
+<nav class="tabs">
+    <a class="tab" href="/events/{{.Event.ID}}">Import</a>
+    <a class="tab tab-active" href="/events/{{.Event.ID}}/schedule">Horaires</a>
+    <a class="tab" href="/events/{{.Event.ID}}/inscriptions">Inscriptions</a>
+    <a class="tab" href="/events/{{.Event.ID}}/report">Rapport</a>
+</nav>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+{{if .Races}}
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Course</th>
+                <th>Intitulé brut du fichier</th>
+                <th>Heure de départ</th>
+                <th>Options</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Races}}
+            <tr>
+                <td><code>{{.RaceCode}}</code></td>
+                <td>{{.RaceLabel}}</td>
+                <td class="muted">{{.RaceLabelFull}}</td>
+                <td>
+                    <form method="post" action="/events/{{$.Event.ID}}/races/{{.RaceCode}}" class="form-inline-tight">
+                        <input type="time" name="start_time" value="{{if .StartTime}}{{.StartTime}}{{end}}">
+                        <button type="submit" class="btn btn-ghost">Enregistrer</button>
+                    </form>
+                </td>
+                <td>
+                    <form method="post" action="/events/{{$.Event.ID}}/races/{{.RaceCode}}/long-course" class="form-inline-tight">
+                        <input type="hidden" name="value" value="{{if .IsLongCourse}}0{{else}}1{{end}}">
+                        <button type="submit" class="btn btn-ghost{{if .IsLongCourse}} btn-active{{end}}" title="Marquer comme longue course">
+                            {{if .IsLongCourse}}✓ Longue course{{else}}Longue course{{end}}
+                        </button>
+                    </form>
+                    <form method="post" action="/events/{{$.Event.ID}}/races/{{.RaceCode}}/cadet-watch" class="form-inline-tight">
+                        <input type="hidden" name="value" value="{{if .CadetWatch}}0{{else}}1{{end}}">
+                        <button type="submit" class="btn btn-ghost{{if .CadetWatch}} btn-active{{end}}" title="Surveiller les cadets dans cette course">
+                            {{if .CadetWatch}}✓ Surv. cadet{{else}}Surv. cadet{{end}}
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{else}}
+<div class="empty-state">
+    <h2>Aucune course détectée</h2>
+    <p class="muted">Importez d'abord un fichier d'inscriptions pour extraire les courses.</p>
+    <a class="btn btn-primary" href="/events/{{.Event.ID}}">Importer un fichier</a>
+</div>
+{{end}}
+{{end}}

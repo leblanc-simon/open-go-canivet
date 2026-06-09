@@ -1,0 +1,47 @@
+{{define "mfa_setup"}}{{template "layout_blank" .}}{{end}}
+
+{{define "content"}}
+<section class="card auth-card">
+    <h2>Activer la double authentification</h2>
+    <p class="muted">
+        Activez au moins une méthode pour protéger votre compte.
+        Vous pouvez en activer une seule ou les deux.
+    </p>
+    {{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+    {{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+    {{if .NeedsPassword}}
+    <div class="flash flash-error">
+        Avant tout, choisissez un mot de passe personnel.
+    </div>
+    <a href="/profile/password" class="btn btn-primary">Choisir un mot de passe</a>
+    {{else}}
+
+    <div class="card" style="border:1px solid #ddd; margin:1em 0">
+        <h3>Application d'authentification (TOTP)</h3>
+        {{if .TOTPEnabled}}
+            <p>✓ TOTP activée.</p>
+        {{else}}
+            <a href="/profile/totp/setup" class="btn btn-primary">Configurer TOTP</a>
+        {{end}}
+    </div>
+
+    <div class="card" style="border:1px solid #ddd; margin:1em 0">
+        <h3>Code par email</h3>
+        {{if not .HasSMTP}}
+            <p class="muted">SMTP non configuré sur ce serveur — méthode indisponible.</p>
+        {{else if .EmailOTPEnabled}}
+            <p>✓ OTP email activée.</p>
+        {{else}}
+            <a href="/profile/email-otp" class="btn btn-primary">Configurer l'OTP email</a>
+        {{end}}
+    </div>
+
+    {{if or .TOTPEnabled .EmailOTPEnabled}}
+    <form method="get" action="/profile/mfa-setup">
+        <button type="submit" class="btn btn-primary">Terminer la configuration</button>
+    </form>
+    {{end}}
+    {{end}}
+</section>
+{{end}}

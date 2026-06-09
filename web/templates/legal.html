@@ -1,0 +1,77 @@
+{{define "legal"}}{{template "layout_blank" .}}{{end}}
+
+{{define "content"}}
+<article class="card legal-page">
+    <h1>Informations RGPD — Open-Go-Canivet</h1>
+    <p class="muted">Document d'information rendu obligatoire par les articles 13 et 14 du Règlement général sur la protection des données (RGPD).</p>
+
+    <h2>Identité du responsable de traitement</h2>
+    <p>L'organisateur de l'événement de canicross utilise ce logiciel pour contrôler les inscriptions et tenir le Cahier de consignation prévu par la FFSLC. Le responsable de traitement est l'association ou l'entité organisatrice mentionnée sur l'événement consulté.</p>
+
+    <h2>Finalités du traitement</h2>
+    <ul>
+        <li><strong>Contrôle des inscriptions</strong> : vérifier la conformité administrative (catégorie, licence, certificat médical) et sportive (compatibilité chien-coureur, croisement de courses) avant le départ.</li>
+        <li><strong>Sécurité publique</strong> : tenir le registre des chiens mordeurs (art. L 211-14-2 du Code rural) et un Cahier de consignation des sanctions FFSLC permettant la détection des récidivistes.</li>
+        <li><strong>Information des juges</strong> : afficher en temps réel sur le terrain (page publique miroir) les points d'attention par dossard.</li>
+    </ul>
+
+    <h2>Base légale</h2>
+    <p>Le traitement repose sur :</p>
+    <ul>
+        <li>l'<strong>intérêt légitime</strong> de l'organisateur (art. 6, §1, f du RGPD) à organiser une compétition sécurisée et conforme au règlement fédéral, mis en balance avec les droits des participants ;</li>
+        <li>l'<strong>obligation légale</strong> en matière de chiens dits dangereux (art. L 211-14-2 du Code rural) pour le registre des chiens mordeurs ;</li>
+        <li>l'<strong>exécution d'un contrat</strong> (l'inscription à la course) pour les données strictement nécessaires à la participation.</li>
+    </ul>
+
+    <h2>Catégories de données</h2>
+    <ul>
+        <li><strong>Identité du coureur</strong> : nom, prénom, date de naissance, sexe, club, fédération, numéro de licence, statut (loisir / compétition).</li>
+        <li><strong>Coordonnées</strong> : adresse, téléphone, e-mail — extraites du fichier d'inscription et conservées pendant la durée de l'événement.</li>
+        <li><strong>Indicateurs de conformité</strong> : licence validée, certificat médical, vaccins (booléens, pas le document lui-même).</li>
+        <li><strong>Données du chien</strong> : nom, race, sexe, date de naissance, numéro de puce électronique.</li>
+        <li><strong>Cahier de consignation</strong> : pour les seuls coureurs ayant fait l'objet d'une sanction ou d'un incident sur un événement traité par ce logiciel : nature de la sanction, date, sévérité, commentaire.</li>
+    </ul>
+    <p class="muted">Aucune donnée n'est collectée pour les personnes qui ne sont pas inscrites à une course dans le système. Le logiciel ne stocke ni le PDF du certificat médical ni de coordonnées bancaires.</p>
+
+    <h2>Destinataires</h2>
+    <ul>
+        <li>Les <strong>administrateurs</strong> et <strong>juges</strong> du club organisateur, authentifiés et avec MFA obligatoire.</li>
+        <li>Les <strong>contrôleurs du jour</strong> via l'URL publique <code>/public/&lt;token&gt;</code>, sans authentification ; cette page n'affiche que le statut de contrôle (case cochée / commentaire), pas les coordonnées personnelles.</li>
+        <li>Aucun destinataire hors UE. Pas de transfert hors UE.</li>
+    </ul>
+
+    <h2>Durée de conservation</h2>
+    <p>Les durées sont configurables et appliquées par une purge automatique quotidienne (idempotente, journalisée).</p>
+    <ul>
+        <li>Inscriptions d'un événement : purgées avec l'événement (cascade en base) ou à demande de l'organisateur.</li>
+        <li>Cahier de consignation — rappel au règlement : <strong>12 mois</strong> par défaut.</li>
+        <li>Cahier de consignation — avertissement : <strong>24 mois</strong>.</li>
+        <li>Cahier de consignation — disqualification : <strong>36 mois</strong>.</li>
+        <li>Cahier de consignation — incivilité / violence / refus de contrôle : <strong>36 mois</strong>.</li>
+        <li>Registre des chiens mordeurs : <strong>60 mois</strong> (sécurité publique).</li>
+    </ul>
+
+    <h2>Droits des personnes</h2>
+    <p>Toute personne concernée dispose des droits suivants, dans les conditions prévues par les articles 15 à 22 du RGPD :</p>
+    <ul>
+        <li><strong>Accès</strong> (art. 15) : obtenir copie de ses données — l'organisateur peut générer un export agrégé via la fonction <code>/admin/dpo-export</code> du logiciel.</li>
+        <li><strong>Rectification</strong> (art. 16) : faire corriger une donnée inexacte. Toute modification d'une fiche du Cahier de consignation par un admin est tracée dans le journal d'audit.</li>
+        <li><strong>Effacement</strong> (art. 17) : sur demande, sous réserve que la finalité (sécurité, intégrité sportive) ne soit plus active. Les effacements automatiques liés aux durées ci-dessus se font sans demande.</li>
+        <li><strong>Opposition</strong> (art. 21) : à exercer auprès du responsable de traitement ; arbitrage au cas par cas en pesant l'intérêt légitime de la compétition.</li>
+        <li><strong>Limitation</strong> (art. 18) et <strong>portabilité</strong> (art. 20) dans les cas prévus par le règlement.</li>
+    </ul>
+
+    <h2>Mesures de sécurité</h2>
+    <ul>
+        <li>Authentification obligatoire (mot de passe + bcrypt cost 12, 2FA TOTP ou e-mail OTP) pour toute personne accédant aux données autres que la page publique de contrôle.</li>
+        <li>Rôles : <em>admin</em> (gestion complète) et <em>judge</em> (consultation et annotation du rapport).</li>
+        <li>Journal d'audit : toute écriture sur les référentiels sensibles est tracée (qui, quand, quoi).</li>
+        <li>Chiffrement au repos : recommandation de déploiement sur volume chiffré (LUKS) ; à confirmer auprès de l'organisateur.</li>
+    </ul>
+
+    <h2>Contact et réclamation</h2>
+    <p>Pour exercer un droit ou poser une question, contacter directement l'organisateur de l'événement concerné. En cas de désaccord, vous pouvez introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr/" rel="noopener">cnil.fr</a>).</p>
+
+    <p class="muted">Dernière mise à jour de cette page : 2026-05-21. Logiciel : <a href="/">Open-Go-Canivet</a>.</p>
+</article>
+{{end}}

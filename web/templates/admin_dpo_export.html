@@ -1,0 +1,52 @@
+{{define "admin_dpo_export"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Export RGPD — droit d'accès</h1>
+        <p class="muted">Article 15 du RGPD. Agrège tout ce que le logiciel sait sur une personne. Chaque export est journalisé dans le journal d'audit.</p>
+    </div>
+</section>
+
+<form method="get" action="/admin/dpo-export" class="card form-grid">
+    <label>Licence (recommandé)
+        <input type="text" name="licence" value="{{.Query.Licence}}" placeholder="C123456">
+    </label>
+    <label>Nom
+        <input type="text" name="nom" value="{{.Query.Nom}}">
+    </label>
+    <label>Prénom
+        <input type="text" name="prenom" value="{{.Query.Prenom}}">
+    </label>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Générer l'export</button>
+        <a class="btn btn-ghost" href="/admin/dpo-export">Réinitialiser</a>
+    </div>
+    <p class="muted form-row-wide">Fournir une licence OU (nom + prénom). Comparaison sensible aux accents ; tester avec/sans diacritiques en cas d'absence de résultat.</p>
+</form>
+
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+{{if .Result}}
+<section class="card">
+    <h2>Résumé</h2>
+    <ul>
+        <li><strong>{{.Result.Counts.Inscriptions}}</strong> inscription(s) directe(s)</li>
+        <li><strong>{{.Result.Counts.AsAccompagnateur}}</strong> apparition(s) comme accompagnateur</li>
+        <li><strong>{{.Result.Counts.Consignation}}</strong> entrée(s) au Cahier de consignation</li>
+        <li><strong>{{.Result.Counts.BitingDogs}}</strong> entrée(s) au registre des chiens mordeurs</li>
+    </ul>
+    {{if .Result.Notes}}
+    <details><summary>Notes méthodologiques</summary>
+        <ul>{{range .Result.Notes}}<li class="muted">{{.}}</li>{{end}}</ul>
+    </details>
+    {{end}}
+    <p><a class="btn btn-ghost" href="/api/dpo/export?licence={{.Query.Licence}}&nom={{.Query.Nom}}&prenom={{.Query.Prenom}}" download="dpo-export.json">⬇ Télécharger en JSON</a></p>
+</section>
+
+<details class="card">
+    <summary><strong>Aperçu JSON complet</strong></summary>
+    <pre class="json-block">{{.JSON}}</pre>
+</details>
+{{end}}
+{{end}}

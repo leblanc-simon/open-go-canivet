@@ -1,0 +1,81 @@
+{{define "ref_licensees"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+{{refNav "licensees"}}
+
+<section class="page-header">
+    <div>
+        <h1>Licenciés connus</h1>
+        <p class="muted">Base utilisée pour résoudre les accompagnateurs des benjamins. {{.Total}} entrée{{if gt .Total 1}}s{{end}}.</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<details class="card">
+    <summary><strong>Ajouter un licencié</strong></summary>
+    <form method="post" action="/referentiels/licensees" class="form-grid">
+        <label>Nom<input type="text" name="nom" required></label>
+        <label>Prénom<input type="text" name="prenom" required></label>
+        <label>Licence<input type="text" name="licence" required></label>
+        <label>Fédération<input type="text" name="federation" value="FFSLC"></label>
+        <label>Statut
+            <select name="statut">
+                <option value="competition">compétition</option>
+                <option value="loisir">loisir</option>
+            </select>
+        </label>
+        <button class="btn btn-primary" type="submit">Ajouter</button>
+    </form>
+</details>
+
+<details class="card" open>
+    <summary><strong>Import CSV</strong></summary>
+    <p class="muted">Format : <code>nom,prenom,licence,federation,statut</code> (statut = <code>loisir</code> ou <code>competition</code>). Déduplication sur <code>(nom, prenom, licence)</code>.</p>
+    <form method="post" action="/referentiels/licensees/import" enctype="multipart/form-data" class="form-inline">
+        <input type="file" name="file" accept=".csv,text/csv" required>
+        <button class="btn btn-primary" type="submit">Importer</button>
+    </form>
+</details>
+
+<div class="card">
+    <form method="get" action="/referentiels/licensees" class="form-inline-tight" style="margin-bottom: 1rem">
+        <input type="search" name="q" value="{{.Search}}" placeholder="Rechercher (nom, prénom, licence)">
+        <button class="btn btn-ghost" type="submit">Filtrer</button>
+        {{if .Search}}<a class="btn btn-ghost" href="/referentiels/licensees">Effacer</a>{{end}}
+    </form>
+
+    <table class="data-table">
+        <thead>
+            <tr><th>Nom</th><th>Prénom</th><th>Licence</th><th>Fédération</th><th>Statut</th><th></th></tr>
+        </thead>
+        <tbody>
+            {{range .Items}}
+            <tr>
+                <td>{{.Nom}}</td>
+                <td>{{.Prenom}}</td>
+                <td><code>{{.Licence}}</code></td>
+                <td>{{.Federation}}</td>
+                <td>{{.Statut}}</td>
+                <td class="row-actions">
+                    <form method="post" action="/referentiels/licensees/{{.ID}}/delete" data-confirm="Supprimer ?">
+                        <button class="btn btn-danger-ghost">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="6" class="muted" style="text-align:center">Aucun licencié enregistré.</td></tr>
+            {{end}}
+        </tbody>
+    </table>
+
+    {{if gt .PageCount 1}}
+    <div class="pagination">
+        Page {{.Page}} / {{.PageCount}}
+        {{if gt .Page 1}}<a class="btn btn-ghost" href="?page={{add .Page -1}}{{if .Search}}&q={{.Search}}{{end}}">← Précédente</a>{{end}}
+        {{if lt .Page .PageCount}}<a class="btn btn-ghost" href="?page={{add .Page 1}}{{if .Search}}&q={{.Search}}{{end}}">Suivante →</a>{{end}}
+    </div>
+    {{end}}
+</div>
+{{end}}

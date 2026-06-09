@@ -1,0 +1,13 @@
+/bin/
+/specs/*.xls
+/specs/*.xlsx
+/testdata/*
+!/testdata/canivet-sample.xlsx
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.idea/
+.vscode/
+config.yaml

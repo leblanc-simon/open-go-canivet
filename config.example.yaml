@@ -1,0 +1,38 @@
+# Open-Go-Canivet — fichier de configuration d'exemple.
+#
+# Copier en config.yaml puis adapter. Toutes les valeurs peuvent aussi être
+# définies via variables d'environnement (préfixe OGC_) — l'env écrase le YAML.
+# Voir `internal/config/config.go` pour la liste exhaustive (ou `canicross -h`).
+
+server:
+  addr: ":8080"                        # OGC_ADDR
+  base_url: "http://localhost:8080"    # OGC_BASE_URL — URL publique générée dans les liens et QR
+  session_ttl: 12h                     # OGC_SESSION_TTL — session glissante
+  app_issuer: "Open-Go-Canivet"        # OGC_APP_ISSUER — affiché dans les apps TOTP
+  cookie_secure: "auto"                # OGC_COOKIE_SECURE — auto|on|off
+  login_rpm: 30                        # OGC_LOGIN_RPM — rate-limit /login (0 = désactivé)
+  login_burst: 5                       # OGC_LOGIN_BURST
+
+database:
+  path: "./canicross.db"               # OGC_DB_PATH
+
+smtp:
+  # Laisser host vide désactive l'OTP par email et l'envoi de MDP initiaux.
+  host: ""                             # OGC_SMTP_HOST
+  port: 587                            # OGC_SMTP_PORT
+  username: ""                         # OGC_SMTP_USER
+  password: ""                         # OGC_SMTP_PASS
+  from: ""                             # OGC_MAIL_FROM — obligatoire si host renseigné
+  # Sécurité TLS :
+  #   auto     : STARTTLS opportuniste (compat large)
+  #   starttls : STARTTLS exigé (échec si non annoncé) — recommandé sur port 587
+  #   tls      : TLS implicite / SMTPS — recommandé sur port 465
+  #   none     : aucun chiffrement (dev/mailhog uniquement)
+  security: "auto"                     # OGC_SMTP_SECURITY
+  insecure_skip_verify: false          # OGC_SMTP_INSECURE_SKIP_VERIFY — DEV uniquement
+
+# Bootstrap appliqué uniquement si la table users est vide au démarrage.
+# Renseigner pour le 1er démarrage, puis vider (les valeurs sont ignorées après).
+bootstrap:
+  admin_email: ""                      # OGC_ADMIN_EMAIL
+  admin_password: ""                   # OGC_ADMIN_PASSWORD

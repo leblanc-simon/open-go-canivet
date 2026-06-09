@@ -1,0 +1,34 @@
+{{define "event_new"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Nouvel événement</h1>
+        <p class="muted">Renseignez les métadonnées. L'import du fichier d'inscriptions se fera à l'étape suivante.</p>
+    </div>
+    <a class="btn btn-ghost" href="/">← Retour</a>
+</section>
+
+{{if .Error}}
+<div class="flash flash-error">{{.Error}}</div>
+{{end}}
+
+<form method="post" action="/events" class="form-card">
+    <div class="form-row">
+        <label for="name">Nom de l'événement</label>
+        <input type="text" id="name" name="name" required maxlength="200" placeholder="ex. Canicross de Caudry" value="{{.FormName}}">
+    </div>
+    <div class="form-row">
+        <label for="edition_number">Numéro d'édition</label>
+        <input type="number" id="edition_number" name="edition_number" min="1" max="999" placeholder="ex. 11" value="{{.FormEdition}}">
+    </div>
+    <div class="form-row">
+        <label for="event_date">Date</label>
+        <input type="date" id="event_date" name="event_date" required value="{{.FormDate}}">
+    </div>
+    <div class="form-actions">
+        <a href="/" class="btn btn-ghost">Annuler</a>
+        <button type="submit" class="btn btn-primary">Créer l'événement</button>
+    </div>
+</form>
+{{end}}

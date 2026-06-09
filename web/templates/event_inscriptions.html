@@ -1,0 +1,58 @@
+{{define "event_inscriptions"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>{{.Event.Name}} — Inscriptions</h1>
+        <p class="muted">{{frenchDate .Event.EventDate}} · {{.InscriptionsN}} inscription{{if ne .InscriptionsN 1}}s{{end}} active{{if ne .InscriptionsN 1}}s{{end}}</p>
+    </div>
+    <a class="btn btn-ghost" href="/events/{{.Event.ID}}">← Événement</a>
+</section>
+
+<nav class="tabs">
+    <a class="tab" href="/events/{{.Event.ID}}">Import</a>
+    <a class="tab" href="/events/{{.Event.ID}}/schedule">Horaires</a>
+    <a class="tab tab-active" href="/events/{{.Event.ID}}/inscriptions">Inscriptions</a>
+    <a class="tab" href="/events/{{.Event.ID}}/report">Rapport</a>
+    <a class="tab" href="/events/{{.Event.ID}}/share">Partage</a>
+</nav>
+
+{{if .InscriptionsN}}
+<section class="card inscriptions-controls">
+    <details>
+        <summary><strong>Colonnes affichées</strong> <span class="muted">(<span id="col-count"></span>)</span></summary>
+        <div class="col-toggles" id="col-toggles"></div>
+        <div class="col-toggles-actions">
+            <button type="button" class="btn btn-ghost" id="col-default">Colonnes par défaut</button>
+            <button type="button" class="btn btn-ghost" id="col-all">Tout afficher</button>
+            <button type="button" class="btn btn-ghost" id="col-none">Tout masquer</button>
+            <button type="button" class="btn btn-ghost" id="filter-clear">Effacer les filtres</button>
+        </div>
+    </details>
+    <p class="muted inscriptions-count-line">
+        <span id="rows-visible">—</span> ligne(s) sur <span id="rows-total">—</span>.
+        Cliquez sur un en-tête pour trier, saisissez du texte sous l'en-tête pour filtrer.
+    </p>
+</section>
+
+<div class="inscriptions-table-wrap">
+    <table class="data-table inscriptions-table" id="inscriptions-table">
+        <thead>
+            <tr id="inscriptions-head"></tr>
+            <tr id="inscriptions-filters"></tr>
+        </thead>
+        <tbody id="inscriptions-body"></tbody>
+    </table>
+</div>
+
+<div id="inscriptions-data" hidden data-payload="{{.PayloadJSON}}"></div>
+<script src="/static/js/inscriptions.js"></script>
+
+{{else}}
+<div class="empty-state">
+    <h2>Aucune inscription</h2>
+    <p class="muted">Importez d'abord un fichier d'inscriptions pour alimenter cette liste.</p>
+    <a class="btn btn-primary" href="/events/{{.Event.ID}}">Importer un fichier</a>
+</div>
+{{end}}
+{{end}}

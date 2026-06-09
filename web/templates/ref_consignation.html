@@ -1,0 +1,85 @@
+{{define "ref_consignation"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+{{refNav "consignation"}}
+
+<section class="page-header">
+    <div>
+        <h1>Cahier de consignation</h1>
+        <p class="muted">Sanctions et incidents passés, croisés avec les inscriptions par nom/prénom ou licence.</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<details class="card">
+    <summary><strong>Importer le cahier FFSLC (XLSX)</strong></summary>
+    <p class="muted">Conforme RGPD : seules les lignes correspondant à une personne (ou un chien) déjà inscrite chez nous sont importées. Les autres sont comptées puis ignorées. Cochez « Aperçu seul » pour voir le résultat sans toucher la base.</p>
+    <form method="post" action="/referentiels/consignation/import" enctype="multipart/form-data" class="form-grid">
+        <label class="form-row-wide">Fichier <code>.xlsx</code><input type="file" name="file" accept=".xlsx" required></label>
+        <label><input type="checkbox" name="dry_run" value="1" checked> Aperçu seul (dry-run)</label>
+        <button class="btn btn-primary" type="submit">Lancer</button>
+    </form>
+</details>
+
+<details class="card card-warning">
+    <summary><strong>⚠ Saisie libre (hors-contexte)</strong> <span class="muted">— admin uniquement, contourne le garde-fou RGPD</span></summary>
+    <div class="warning-banner">
+        <p><strong>Préférer la saisie depuis la ligne d'inscription</strong> (page Inscriptions → colonne « ⚠ Consigner » ou rapport → icône ⚠).</p>
+        <p class="muted">Ce formulaire accepte n'importe quel nom/prénom et n'attache pas la fiche à une inscription. À n'utiliser que si la personne concernée n'a pas couru chez nous mais qu'un incident la concernant doit être consigné (cas rare). Chaque saisie est journalisée dans l'audit log avec la mention <code>freeform</code>.</p>
+    </div>
+    <form method="post" action="/referentiels/consignation" class="form-grid">
+        <label>Nom<input type="text" name="nom" required></label>
+        <label>Prénom<input type="text" name="prenom" required></label>
+        <label>Licence<input type="text" name="licence"></label>
+        <label>Date fait<input type="date" name="date_fait"></label>
+        <label>Sévérité
+            <select name="severite" required>
+                <option value="rappel">rappel</option>
+                <option value="avertissement">avertissement</option>
+                <option value="dsq">dsq</option>
+                <option value="incivilite">incivilité</option>
+                <option value="violence">violence</option>
+                <option value="refus_controle">refus contrôle</option>
+            </select>
+        </label>
+        <label>Événement<input type="text" name="evenement"></label>
+        <label class="form-row-wide">Nature<textarea name="nature" required></textarea></label>
+        <label class="form-row-wide">Notes<textarea name="notes"></textarea></label>
+        <label class="form-row-wide">Justification (audit log)
+            <textarea name="justification" rows="2" required placeholder="Pourquoi cette saisie ne peut pas se faire depuis une ligne d'inscription ? Exemple : témoin tiers ; personne pré-inscrite mais retirée ; incident hors compétition."></textarea>
+        </label>
+        <label class="form-row-wide"><input type="checkbox" name="confirm_bypass" value="1" required> Je confirme que cette saisie hors-contexte est nécessaire et conforme RGPD.</label>
+        <button class="btn btn-primary" type="submit">Ajouter (hors-contexte)</button>
+    </form>
+</details>
+
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr><th>Nom</th><th>Prénom</th><th>Licence</th><th>Date</th><th>Sévérité</th><th>Nature</th><th>Événement</th><th></th></tr>
+        </thead>
+        <tbody>
+            {{range .Items}}
+            <tr>
+                <td>{{.Nom}}</td>
+                <td>{{.Prenom}}</td>
+                <td>{{.Licence}}</td>
+                <td>{{.DateFait}}</td>
+                <td>{{.Severite}}</td>
+                <td>{{.Nature}}</td>
+                <td class="muted">{{.Evenement}}</td>
+                <td class="row-actions">
+                    <form method="post" action="/referentiels/consignation/{{.ID}}/delete" data-confirm="Supprimer ?">
+                        <button class="btn btn-danger-ghost">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="8" class="muted" style="text-align:center">Aucune entrée enregistrée.</td></tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}

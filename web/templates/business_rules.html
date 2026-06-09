@@ -1,0 +1,34 @@
+{{define "business_rules"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+<section class="page-header">
+    <div>
+        <h1>Règles métier</h1>
+        <p class="muted">Chaque modification s'applique immédiatement aux rapports générés.</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr><th>Clé</th><th>Description</th><th>Valeur</th><th>Mise à jour</th><th></th></tr>
+        </thead>
+        <tbody>
+            {{range .Rules}}
+            <tr>
+                <form method="post" action="/business-rules/{{.Key}}">
+                    <td><code>{{.Key}}</code></td>
+                    <td class="muted">{{.Description}}</td>
+                    <td><input type="text" name="value" value="{{.Value}}" style="width: 100%"></td>
+                    <td class="muted">{{.UpdatedAt.Format "02/01/2006 15:04"}}</td>
+                    <td class="row-actions"><button class="btn btn-ghost" type="submit">Enregistrer</button></td>
+                </form>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}

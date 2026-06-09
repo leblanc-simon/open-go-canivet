@@ -1,0 +1,2 @@
+ALTER TABLE race_schedules ADD COLUMN is_long_course INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE race_schedules ADD COLUMN cadet_watch    INTEGER NOT NULL DEFAULT 0;

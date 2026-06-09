@@ -1,0 +1,56 @@
+{{define "ref_youth"}}{{template "layout" .}}{{end}}
+
+{{define "content"}}
+{{refNav "youth"}}
+
+<section class="page-header">
+    <div>
+        <h1>Catégories jeunes</h1>
+        <p class="muted">Mapping code catégorie → type jeune. Utilisé par les contrôles #10 (benjamins) et #11 (minimes).</p>
+    </div>
+</section>
+
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="flash flash-error">{{.Error}}</div>{{end}}
+
+<details class="card" open>
+    <summary><strong>Ajouter / modifier un code</strong></summary>
+    <form method="post" action="/referentiels/youth-categories" class="form-grid">
+        <label>Code<input type="text" name="code" required placeholder="ex. CFB"></label>
+        <label>Type
+            <select name="type" required>
+                <option value="benjamin">benjamin</option>
+                <option value="minime">minime</option>
+                <option value="cadet">cadet</option>
+            </select>
+        </label>
+        <label>Genre
+            <select name="gender" required>
+                <option value="F">F</option>
+                <option value="H">H</option>
+            </select>
+        </label>
+        <button class="btn btn-primary" type="submit">Enregistrer</button>
+    </form>
+</details>
+
+<div class="card">
+    <table class="data-table">
+        <thead><tr><th>Code</th><th>Type</th><th>Genre</th><th></th></tr></thead>
+        <tbody>
+            {{range .Items}}
+            <tr>
+                <td><code>{{.Code}}</code></td>
+                <td>{{.Type}}</td>
+                <td>{{.Gender}}</td>
+                <td class="row-actions">
+                    <form method="post" action="/referentiels/youth-categories/{{.Code}}/delete" data-confirm="Supprimer ?">
+                        <button class="btn btn-danger-ghost">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}

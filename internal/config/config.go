@@ -5,9 +5,9 @@ package config
 import "time"
 
 type Config struct {
-	Server   ServerConfig   `yaml:"server"`
-	Database DatabaseConfig `yaml:"database"`
-	SMTP     SMTPConfig     `yaml:"smtp"`
+	Server    ServerConfig    `yaml:"server"`
+	Database  DatabaseConfig  `yaml:"database"`
+	SMTP      SMTPConfig      `yaml:"smtp"`
 	Bootstrap BootstrapConfig `yaml:"bootstrap"`
 }
 

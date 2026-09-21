@@ -477,6 +477,7 @@ Toutes les routes renvoient du JSON, sauf les pages HTML (`/`, `/events/:id`, `/
 | DELETE  | `/api/events/:id`             | Supprime un événement (cascade sur inscriptions, états) |
 | POST    | `/api/events/:id/import`      | Upload XLS/XLSX (multipart : `file`, `mapping`, `temp_dossards`), lance le merge |
 | POST    | `/api/events/:id/import/inspect` | Inspecte le fichier sans l'importer : colonnes, mapping proposé, aperçu (§7.7) |
+| POST    | `/api/events/:id/import/renumber-plan` | Rapproche à blanc le fichier des dossards provisoires (§7.9) |
 | POST    | `/events/:id/temp-dossards/reset` | Efface les attributions de dossards provisoires (§7.8) |
 | GET     | `/api/events/:id/inscriptions`| Liste les inscriptions (option `?include_removed=true`)  |
 | GET     | `/api/events/:id/races`       | Liste les courses extraites + horaires saisis            |
@@ -759,6 +760,53 @@ sautent au ré-upload. L'association identité → numéro est donc persistée d
 - Les inscriptions concernées portent `inscriptions.dossard_temporaire = 1`, signalé dans la liste
   des inscriptions et sur l'écran d'import.
 - `POST /events/:id/temp-dossards/reset` efface les attributions quand les vrais dossards arrivent.
+
+### 7.9 Rattachement des dossards provisoires
+
+Quand la numérotation définitive arrive, le nouvel export porte les vrais dossards alors que la
+base porte encore les numéros provisoires. Sans rien faire, le merge insérerait 274 lignes neuves
+et soft-supprimerait les 274 provisoires : les cases cochées et commentaires, indexés sur l'ancien
+numéro, deviendraient orphelins.
+
+Le rattachement renumérote les inscriptions **en place**, avant le merge, et déplace les états du
+rapport vers les nouvelles clés.
+
+**Rapprochement** (`PlanRenumber`, aucune écriture) — deux passes successives :
+
+1. clé d'identité complète : licence (à défaut nom + prénom) + course + chien ;
+2. pour les lignes restantes : nom + prénom + course + nom du chien. Cette passe rattrape le cas
+   courant du numéro de licence absent de l'export provisoire et présent dans l'export définitif.
+
+Une clé qui désigne plusieurs inscriptions, un numéro cible déjà porté par une inscription
+définitive, ou deux lignes visant le même numéro : le cas est listé en conflit et non rapproché.
+Les lignes sans correspondance et les inscriptions provisoires absentes du fichier sont listées
+séparément. Seules les inscriptions actives (`is_removed = 0`) participent.
+
+**Validation** — le plan est affiché sur l'écran d'import : une ligne par rattachement proposé,
+cochée par défaut, plus les trois listes de cas non résolus. Les paires retenues repartent au
+serveur avec le fichier (`renumber_pairs`). Rien n'est écrit avant cette validation.
+
+**Application** (`ApplyRenumber`, transaction unique, tout ou rien) :
+
+- vérifie que chaque source est bien provisoire et que chaque cible est libre ;
+- renumérote en deux temps — les lignes passent d'abord par des numéros négatifs, car les numéros
+  source et cible peuvent se chevaucher et `UNIQUE(event_id, dossard)` est vérifié ligne à ligne ;
+- remet `dossard_temporaire = 0` et purge les entrées `temp_dossards` correspondantes ;
+- réécrit les `item_key` de `report_item_states` (même précaution de garage pour
+  `UNIQUE(event_id, check_type, item_key)`).
+
+**Réécriture des `item_key`** — `RemapItemKey` reconnaît la *forme* de la clé, pas le `check_type`,
+pour ne pas dépendre de la liste des contrôles :
+
+| Forme | Exemple | Contrôles |
+|-------|---------|-----------|
+| entier seul | `"9001"` → `"42"` | la majorité |
+| entiers joints par `-`, re-triés comme chaînes | `"9001-9002"` → `"20-100"` | `multi_race_person` |
+| `<entier>|<entier>` | `"12|9001"` → `"12|42"` | `incivility_register` |
+| tout le reste | puce, `nom|prenom`, `nom|prenom|licence` | inchangé |
+
+Une puce à 15 chiffres ne peut pas être confondue avec un dossard : seules les valeurs présentes
+dans la table de correspondance (des numéros provisoires) sont réécrites.
 
 ---
 

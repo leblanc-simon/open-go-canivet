@@ -41,6 +41,8 @@ type ImportResult struct {
 	SkippedRows    []xlsxparser.SkippedRow    `json:"skipped_rows,omitempty"`
 	SkippedRowsN   int                        `json:"skipped_rows_count"`
 	MissingDossard int                        `json:"missing_dossard"`
+	Renumbered     int                        `json:"renumbered"`
+	StatesMoved    int                        `json:"report_states_moved"`
 }
 
 func (s *Server) handleEventShow(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +99,12 @@ func (s *Server) handleEventImport(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Import OK : %d inscriptions (+%d / ~%d / soft-%d), %d nouvelles courses",
 		result.Total, result.Inserted, result.Updated, result.SoftDeleted, result.CoursesAdded)
+	if result.Renumbered > 0 {
+		fmt.Fprintf(&b, " · %d dossard(s) provisoire(s) rattaché(s)", result.Renumbered)
+		if result.StatesMoved > 0 {
+			fmt.Fprintf(&b, " (%d case(s)/commentaire(s) conservé(s))", result.StatesMoved)
+		}
+	}
 	if n := result.TempAssigned + result.TempReused; n > 0 {
 		fmt.Fprintf(&b, " · %d dossard(s) provisoire(s) (%d nouveaux, %d repris)", n, result.TempAssigned, result.TempReused)
 	}
@@ -129,6 +137,38 @@ func (s *Server) handleEventImportInspect(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, http.StatusOK, ins)
+}
+
+// handleEventImportRenumberPlan rapproche à blanc les lignes du fichier des
+// inscriptions à dossard provisoire : rien n'est écrit, l'écran d'import
+// affiche le plan et l'utilisateur le valide avant application.
+func (s *Server) handleEventImportRenumberPlan(w http.ResponseWriter, r *http.Request) {
+	ev, err := s.events.Get(chi.URLParam(r, "id"))
+	if err != nil {
+		writeJSONError(w, http.StatusNotFound, err)
+		return
+	}
+	data, err := readUploadedFile(r)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	mapping, err := parseMappingFieldLoose(r.FormValue("mapping"))
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	parsed, err := xlsxparser.ParseWithOptions(data, xlsxparser.Options{Mapping: mapping})
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	plan, err := xlsxparser.PlanRenumber(s.db, ev.ID, parsed)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
 }
 
 func (s *Server) apiEventsImport(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +210,18 @@ func (s *Server) runImport(r *http.Request, eventID string) (*ImportResult, erro
 		return nil, err
 	}
 
+	// Le rattachement précède le merge : les inscriptions provisoires portent
+	// alors déjà leur numéro définitif et le merge se contente de les mettre à
+	// jour, au lieu d'insérer des doublons et de soft-supprimer les anciennes.
+	pairs, err := parseRenumberPairs(r.FormValue("renumber_pairs"))
+	if err != nil {
+		return nil, err
+	}
+	renum, err := xlsxparser.ApplyRenumber(s.db, eventID, pairs)
+	if err != nil {
+		return nil, err
+	}
+
 	var temp xlsxparser.TempDossardResult
 	if tempDossards {
 		temp, err = xlsxparser.AssignTempDossards(s.db, eventID, parsed)
@@ -192,11 +244,14 @@ func (s *Server) runImport(r *http.Request, eventID string) (*ImportResult, erro
 		SkippedRows:    truncateSkipped(parsed.SkippedRows),
 		SkippedRowsN:   len(parsed.SkippedRows),
 		MissingDossard: parsed.MissingDossard,
+		Renumbered:     renum.Renumbered,
+		StatesMoved:    renum.StatesMoved,
 	}
 
 	s.audit(r, userFromCtx(r), "inscriptions_import", "event="+eventID,
-		fmt.Sprintf("total=%d inserted=%d updated=%d soft_deleted=%d mapping=%s temp_assigned=%d temp_reused=%d skipped=%d",
-			res.Total, res.Inserted, res.Updated, res.SoftDeleted, res.MappingSource, res.TempAssigned, res.TempReused, res.SkippedRowsN))
+		fmt.Sprintf("total=%d inserted=%d updated=%d soft_deleted=%d mapping=%s temp_assigned=%d temp_reused=%d skipped=%d renumbered=%d states_moved=%d",
+			res.Total, res.Inserted, res.Updated, res.SoftDeleted, res.MappingSource, res.TempAssigned, res.TempReused,
+			res.SkippedRowsN, res.Renumbered, res.StatesMoved))
 
 	return res, nil
 }
@@ -274,6 +329,19 @@ func parseMappingFieldLoose(raw string) (xlsxparser.ColumnMapping, error) {
 		out[key] = v
 	}
 	return out, nil
+}
+
+// parseRenumberPairs décode les rattachements validés sur l'écran d'import.
+func parseRenumberPairs(raw string) ([]xlsxparser.RenumberPair, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var pairs []xlsxparser.RenumberPair
+	if err := json.Unmarshal([]byte(raw), &pairs); err != nil {
+		return nil, fmt.Errorf("rattachement des dossards illisible : %w", err)
+	}
+	return pairs, nil
 }
 
 func mappingToJSON(m xlsxparser.ColumnMapping) map[string]int {

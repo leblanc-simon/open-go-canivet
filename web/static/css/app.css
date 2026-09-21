@@ -724,3 +724,51 @@ dl.kv dd { margin: 0; }
         font-style: normal;
     }
 }
+
+/* Import : rattachement des dossards provisoires aux numéros définitifs */
+.import-renumber {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+
+    h3 { margin: 0 0 0.35rem; }
+    p { margin: 0 0 0.75rem; }
+
+    .import-renumber-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .data-table {
+        box-shadow: none;
+        font-size: 0.88rem;
+
+        th, td { padding: 0.4rem 0.75rem; }
+        td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+        tbody tr.row-skipped {
+            opacity: 0.45;
+            text-decoration: line-through;
+        }
+    }
+}
+
+.import-issues {
+    margin-top: 0.75rem;
+
+    & > summary {
+        cursor: pointer;
+        user-select: none;
+    }
+
+    ul {
+        margin: 0.5rem 0 0;
+        padding-left: 1.25rem;
+        font-size: 0.88rem;
+        color: var(--fg-muted);
+    }
+}

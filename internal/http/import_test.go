@@ -3,6 +3,7 @@ package http
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -382,5 +383,143 @@ func TestEventImportPage_Rendu(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("page d'import sans %q", want)
 		}
+	}
+}
+
+// Parcours complet : import sans dossards, cases cochées sur le rapport, puis
+// ré-import du fichier définitif avec rattachement — les états doivent suivre.
+func TestImport_RattachementConserveLesEtats(t *testing.T) {
+	srv, _ := newTestServer(t, nil)
+	sess := adminSession(t, srv)
+	seedEvent(t, srv, "ev1")
+
+	provisoire := slimXLSX(t, [][]any{
+		slimHTTPRow("", "Dupont", "Marie", "Canicross court: Canicourt", "C001234"),
+		slimHTTPRow("", "Martin", "Jean", "CaniVTT: Cani VTT", "C005678"),
+	})
+	req := uploadRequest(t, "/api/events/ev1/import", provisoire, map[string]string{"temp_dossards": "1"})
+	req.AddCookie(sess)
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("import provisoire: %d %s", w.Code, w.Body.String())
+	}
+
+	items, err := srv.inscriptions.ListByEvent("ev1", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provByNom := map[string]int{}
+	for _, in := range items {
+		provByNom[in.Nom] = in.Dossard
+	}
+	if _, err := srv.db.Exec(`INSERT INTO report_item_states (event_id, check_type, item_key, checked, comment)
+		VALUES ('ev1', 'old_dogs', ?, 1, 'carnet vérifié')`, fmt.Sprint(provByNom["Dupont"])); err != nil {
+		t.Fatal(err)
+	}
+
+	// Le fichier définitif : mêmes participants, vrais dossards.
+	definitif := slimXLSX(t, [][]any{
+		slimHTTPRow(41, "Dupont", "Marie", "Canicross court: Canicourt", "C001234"),
+		slimHTTPRow(42, "Martin", "Jean", "CaniVTT: Cani VTT", "C005678"),
+	})
+
+	planReq := uploadRequest(t, "/api/events/ev1/import/renumber-plan", definitif, nil)
+	planReq.AddCookie(sess)
+	pw := httptest.NewRecorder()
+	srv.ServeHTTP(pw, planReq)
+	if pw.Code != http.StatusOK {
+		t.Fatalf("plan: %d %s", pw.Code, pw.Body.String())
+	}
+	var plan xlsxparser.RenumberPlan
+	if err := json.Unmarshal(pw.Body.Bytes(), &plan); err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Pairs) != 2 || plan.Provisory != 2 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if len(plan.Unmatched) != 0 || len(plan.Conflicts) != 0 || len(plan.Orphans) != 0 {
+		t.Errorf("plan avec cas non résolus : %+v", plan)
+	}
+
+	pairs, err := json.Marshal(plan.Pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	impReq := uploadRequest(t, "/api/events/ev1/import", definitif, map[string]string{
+		"renumber_pairs": string(pairs),
+	})
+	impReq.AddCookie(sess)
+	iw := httptest.NewRecorder()
+	srv.ServeHTTP(iw, impReq)
+	if iw.Code != http.StatusOK {
+		t.Fatalf("import définitif: %d %s", iw.Code, iw.Body.String())
+	}
+	var res ImportResult
+	if err := json.Unmarshal(iw.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Renumbered != 2 {
+		t.Errorf("renumérotées = %d, want 2", res.Renumbered)
+	}
+	if res.Inserted != 0 || res.Updated != 2 || res.SoftDeleted != 0 {
+		t.Errorf("merge : +%d ~%d soft-%d (attendu 0/2/0)", res.Inserted, res.Updated, res.SoftDeleted)
+	}
+	if res.StatesMoved != 1 {
+		t.Errorf("états déplacés = %d, want 1", res.StatesMoved)
+	}
+
+	// L'état suit le nouveau numéro, et l'inscription n'est plus provisoire.
+	var comment string
+	if err := srv.db.QueryRow(`SELECT COALESCE(comment,'') FROM report_item_states
+		WHERE event_id='ev1' AND check_type='old_dogs' AND item_key='41'`).Scan(&comment); err != nil {
+		t.Fatalf("état introuvable sous le nouveau dossard : %v", err)
+	}
+	if comment != "carnet vérifié" {
+		t.Errorf("commentaire = %q", comment)
+	}
+	final, err := srv.inscriptions.GetByDossard("ev1", 41)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.Nom != "Dupont" || final.DossardTemporaire != 0 {
+		t.Errorf("inscription 41 = %+v", final)
+	}
+	var temp int
+	if err := srv.db.QueryRow(`SELECT COUNT(*) FROM inscriptions WHERE event_id='ev1' AND dossard_temporaire=1`).Scan(&temp); err != nil {
+		t.Fatal(err)
+	}
+	if temp != 0 {
+		t.Errorf("%d inscriptions encore provisoires", temp)
+	}
+}
+
+// Sans rattachement, le même ré-import crée des doublons et soft-supprime les
+// provisoires : c'est le comportement que l'écran de confirmation évite.
+func TestImport_SansRattachementLesProvisoiresPartent(t *testing.T) {
+	srv, _ := newTestServer(t, nil)
+	sess := adminSession(t, srv)
+	seedEvent(t, srv, "ev1")
+
+	provisoire := slimXLSX(t, [][]any{slimHTTPRow("", "Dupont", "Marie", "Canicross court: Canicourt", "C001234")})
+	req := uploadRequest(t, "/api/events/ev1/import", provisoire, map[string]string{"temp_dossards": "1"})
+	req.AddCookie(sess)
+	srv.ServeHTTP(httptest.NewRecorder(), req)
+
+	definitif := slimXLSX(t, [][]any{slimHTTPRow(41, "Dupont", "Marie", "Canicross court: Canicourt", "C001234")})
+	req2 := uploadRequest(t, "/api/events/ev1/import", definitif, nil)
+	req2.AddCookie(sess)
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req2)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d %s", w.Code, w.Body.String())
+	}
+	var res ImportResult
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Inserted != 1 || res.SoftDeleted != 1 || res.Renumbered != 0 {
+		t.Errorf("attendu +1 / soft-1 / renum 0, obtenu +%d soft-%d renum %d",
+			res.Inserted, res.SoftDeleted, res.Renumbered)
 	}
 }

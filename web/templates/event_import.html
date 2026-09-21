@@ -25,7 +25,10 @@
     <p class="muted">Ré-uploader le même fichier préserve les cases cochées et commentaires déjà saisis.</p>
 
     <form method="post" action="/events/{{.Event.ID}}/import" enctype="multipart/form-data"
-          class="import-form" id="import-form" data-inspect-url="/events/{{.Event.ID}}/import/inspect">
+          class="import-form" id="import-form"
+          data-inspect-url="/events/{{.Event.ID}}/import/inspect"
+          data-renumber-url="/events/{{.Event.ID}}/import/renumber-plan"
+          data-provisory="{{.TempDossardsN}}">
         <div class="form-inline">
             <input type="file" name="file" id="import-file" required
                    accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
@@ -42,7 +45,9 @@
         </p>
 
         <input type="hidden" name="mapping" id="import-mapping" value="">
+        <input type="hidden" name="renumber_pairs" id="import-renumber" value="">
         <div id="import-mapping-zone" hidden></div>
+        <div id="import-renumber-zone" hidden></div>
     </form>
 </section>
 

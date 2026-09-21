@@ -238,8 +238,20 @@ CREATE TABLE inscriptions (
     first_imported_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_imported_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_removed                  INTEGER DEFAULT 0,              -- soft-delete si absent du dernier import
+    dossard_temporaire          INTEGER NOT NULL DEFAULT 0,     -- 1 = numéro provisoire attribué à l'import (§7.8)
     UNIQUE(event_id, dossard)
 );
+
+-- Association identité → dossard provisoire, pour qu'un ré-import redonne le
+-- même numéro et préserve les item_key du rapport (§7.8).
+CREATE TABLE temp_dossards (
+    event_id     TEXT    NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    identity_key TEXT    NOT NULL,                              -- licence|course|chien, cf. §7.8
+    dossard      INTEGER NOT NULL,
+    created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id, identity_key)
+);
+CREATE UNIQUE INDEX idx_temp_dossards_num ON temp_dossards(event_id, dossard);
 
 CREATE INDEX idx_inscriptions_event ON inscriptions(event_id);
 CREATE INDEX idx_inscriptions_puce_chien ON inscriptions(event_id, chien_puce_normalisee);
@@ -418,6 +430,7 @@ CREATE INDEX idx_audit_created ON audit_log(created_at DESC);
 | `person_rest_minutes`       | `60`        | Repos minimum entre 2 courses pour une même personne      |
 | `puce_format_regex`         | `^\d{15}$`  | Format strict attendu pour une puce valide                |
 | `ffslc_loisir_prefix`       | `L`         | Préfixe de licence loisir FFSLC (interdit en compétition) |
+| `temp_dossard_start`        | `9001`      | Premier numéro attribué aux dossards provisoires (cf. §7.8) |
 
 ### 4.3 Valeurs par défaut de `youth_categories`
 
@@ -462,7 +475,9 @@ Toutes les routes renvoient du JSON, sauf les pages HTML (`/`, `/events/:id`, `/
 | GET     | `/api/events/:id`             | Détail d'un événement                                    |
 | PUT     | `/api/events/:id`             | Met à jour les métadonnées                              |
 | DELETE  | `/api/events/:id`             | Supprime un événement (cascade sur inscriptions, états) |
-| POST    | `/api/events/:id/import`      | Upload XLS/XLSX (multipart), lance le merge intelligent  |
+| POST    | `/api/events/:id/import`      | Upload XLS/XLSX (multipart : `file`, `mapping`, `temp_dossards`), lance le merge |
+| POST    | `/api/events/:id/import/inspect` | Inspecte le fichier sans l'importer : colonnes, mapping proposé, aperçu (§7.7) |
+| POST    | `/events/:id/temp-dossards/reset` | Efface les attributions de dossards provisoires (§7.8) |
 | GET     | `/api/events/:id/inscriptions`| Liste les inscriptions (option `?include_removed=true`)  |
 | GET     | `/api/events/:id/races`       | Liste les courses extraites + horaires saisis            |
 | PUT     | `/api/events/:id/races/:code` | Saisit / modifie l'horaire (`{start_time: "08:30"}`)    |
@@ -604,12 +619,18 @@ Détection par magic bytes (premiers octets du fichier uploadé), **pas** par ex
 ### 7.2 Structure attendue du fichier source
 
 - **Onglet cible** : le premier onglet nommé `Inscriptions` (insensible à la casse et aux espaces)
-- **Ligne d'en-tête** : ligne 2 (index 1 en 0-based) — vérifiée par la présence de la colonne `Dossard` en A2
-- **Données** : à partir de la ligne 3
+- **Ligne d'en-tête** : repérée parmi les 6 premières lignes, c'est celle qui reconnaît le plus de
+  libellés connus (au moins 3). Sans candidat, repli sur la ligne 2 — position historique.
+- **Données** : à partir de la ligne suivant l'en-tête
 
-Si la structure ne correspond pas, erreur 400 avec message explicite.
+Si l'onglet est introuvable ou le format illisible, erreur 400 avec message explicite.
 
-### 7.3 Colonnes attendues (ordre exact dans le fichier source)
+### 7.3 Colonnes du format canonique
+
+Le prestataire d'inscription livre plusieurs variantes d'export. Le tableau ci-dessous décrit
+l'export **complet**, qui sert de repli positionnel quand aucun en-tête n'est reconnu (cf. §7.7).
+Les colonnes ne sont pas identifiées par leur position mais par leur libellé : un export allégé
+(sans la date de naissance humaine, sans les coordonnées postales) s'importe sans intervention.
 
 | Col | Nom                          | Type / format                               |
 |-----|------------------------------|---------------------------------------------|
@@ -698,6 +719,46 @@ Algorithme lors d'un ré-upload sur un événement existant :
 8. Broadcast WebSocket `{ "type": "report_invalidated" }`.
 
 **Garantie** : les commentaires et cases cochées du rapport sont préservés tant que leur `item_key` pointe vers une donnée toujours présente.
+
+### 7.7 Correspondance des colonnes (mapping)
+
+Chaque champ cible du modèle (`internal/xlsxparser/fields.go`) porte un libellé affiché, une liste
+d'alias d'en-tête et sa position dans le format canonique. La reconnaissance se fait en trois temps :
+
+1. **Par en-tête** — chaque libellé de la ligne d'en-tête est normalisé (minuscules, accents et
+   ponctuation retirés, espaces compactés : `"#1 Chien - Date de naissance"` → `1 chien date de naissance`)
+   puis comparé aux alias. Première occurrence gagnante ; un libellé déjà pris est signalé comme
+   colonne non utilisée.
+2. **Repli positionnel** — si aucun libellé n'est reconnu, le mapping canonique de §7.3 s'applique
+   et la source est signalée à l'utilisateur (`mapping_source: "position"`).
+3. **Correction manuelle** — l'écran d'import expose un sélecteur de champ par colonne, pré-rempli
+   par la détection. Le mapping retenu est posté avec le fichier (`mapping`, JSON `{champ: index}`).
+
+`nom`, `prenom` et `course` sont **obligatoires** : un mapping qui les laisse vides, ou qui affecte
+une colonne à deux champs, est refusé (400). Les colonnes non affectées sont ignorées.
+
+Endpoint d'inspection (n'écrit rien) : `POST /events/:id/import/inspect` (multipart `file`, plus
+`mapping` optionnel pour recalculer l'aperçu). Retourne les colonnes du fichier avec exemples de
+valeurs, le mapping proposé, les champs obligatoires manquants et un aperçu des 5 premières lignes
+telles que le mapping les interprète.
+
+### 7.8 Dossards provisoires
+
+Certains exports livrent la colonne `Dossard` vide : la numérotation n'est faite qu'après clôture
+des inscriptions. Par défaut ces lignes sont **écartées** et, si aucune ligne n'a de dossard,
+l'import échoue avec un message explicite plutôt que de rapporter un succès à zéro inscription.
+
+L'option `temp_dossards` attribue un numéro provisoire à ces lignes. Contrainte : le numéro doit
+être **stable d'un import à l'autre**, sinon les `item_key` du rapport (indexés sur le dossard)
+sautent au ré-upload. L'association identité → numéro est donc persistée dans `temp_dossards` :
+
+- Clé d'identité : `licence` (à défaut `nom + prénom`) + `course_code` + puce du chien (à défaut son
+  nom). Deux lignes produisant la même clé sont départagées par un suffixe d'ordre.
+- Point de départ : règle métier `temp_dossard_start` (défaut `9001`), relevée au-dessus du plus
+  grand dossard déjà présent sur l'événement — un vrai dossard n'est jamais écrasé.
+- Les inscriptions concernées portent `inscriptions.dossard_temporaire = 1`, signalé dans la liste
+  des inscriptions et sur l'écran d'import.
+- `POST /events/:id/temp-dossards/reset` efface les attributions quand les vrais dossards arrivent.
 
 ---
 

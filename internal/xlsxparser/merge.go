@@ -57,6 +57,7 @@ func Merge(db *sql.DB, eventID string, f *ParsedFile) (MergeResult, error) {
 		federation=?, licence=?,
 		adresse=?, additional=?, code_postal=?, ville=?, pays=?,
 		telephone=?, email=?, accompagnateur=?, date_inscription=?,
+		dossard_temporaire=?,
 		last_imported_at=CURRENT_TIMESTAMP, is_removed=0
 		WHERE event_id=? AND dossard=?`)
 	if err != nil {
@@ -73,8 +74,8 @@ func Merge(db *sql.DB, eventID string, f *ParsedFile) (MergeResult, error) {
 		licence_validee, certificat_medical_valide, vaccins_valides,
 		federation, licence,
 		adresse, additional, code_postal, ville, pays,
-		telephone, email, accompagnateur, date_inscription)
-		VALUES (?,?,?,?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?, ?,?,?,?, ?,?,?, ?,?, ?,?,?,?,?, ?,?,?,?)`)
+		telephone, email, accompagnateur, date_inscription, dossard_temporaire)
+		VALUES (?,?,?,?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?, ?,?,?,?, ?,?,?, ?,?, ?,?,?,?,?, ?,?,?,?, ?)`)
 	if err != nil {
 		return res, err
 	}
@@ -102,7 +103,7 @@ func Merge(db *sql.DB, eventID string, f *ParsedFile) (MergeResult, error) {
 				nullIfEmpty(in.Adresse), nullIfEmpty(in.Additional), nullIfEmpty(in.CodePostal),
 				nullIfEmpty(in.Ville), nullIfEmpty(in.Pays),
 				nullIfEmpty(in.Telephone), nullIfEmpty(in.Email), nullIfEmpty(in.Accompagnateur),
-				dateInsc,
+				dateInsc, boolToInt(in.DossardTemporaire),
 				eventID, in.Dossard,
 			)
 			if err != nil {
@@ -125,7 +126,7 @@ func Merge(db *sql.DB, eventID string, f *ParsedFile) (MergeResult, error) {
 				nullIfEmpty(in.Adresse), nullIfEmpty(in.Additional), nullIfEmpty(in.CodePostal),
 				nullIfEmpty(in.Ville), nullIfEmpty(in.Pays),
 				nullIfEmpty(in.Telephone), nullIfEmpty(in.Email), nullIfEmpty(in.Accompagnateur),
-				dateInsc,
+				dateInsc, boolToInt(in.DossardTemporaire),
 			)
 			if err != nil {
 				return res, fmt.Errorf("insert dossard %d: %w", in.Dossard, err)
@@ -168,6 +169,13 @@ func Merge(db *sql.DB, eventID string, f *ParsedFile) (MergeResult, error) {
 		return res, err
 	}
 	return res, nil
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func nullIfEmpty(s string) any {

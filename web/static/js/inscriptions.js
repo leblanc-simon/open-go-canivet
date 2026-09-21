@@ -209,6 +209,11 @@
                     td.textContent = formatForDisplay(c, v);
                     if (c.type === 'num') td.className = 'td-num';
                     if (c.type === 'bool') td.className = 'td-bool ' + (v ? 'bool-yes' : 'bool-no');
+                    // Un dossard provisoire n'est pas celui qui sera porté le jour J.
+                    if (c.key === 'dossard' && row.dossard_temporaire) {
+                        td.classList.add('td-dossard-temp');
+                        td.title = 'Dossard provisoire attribué à l’import';
+                    }
                 }
                 tr.appendChild(td);
             }

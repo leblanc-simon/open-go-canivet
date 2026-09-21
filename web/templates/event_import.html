@@ -21,13 +21,41 @@
 
 <section class="card">
     <h2>Importer un fichier d'inscriptions</h2>
-    <p class="muted">Formats acceptés : <code>.xlsx</code> ou <code>.xls</code>. L'onglet doit s'appeler <strong>Inscriptions</strong> avec la colonne <code>Dossard</code> en A2.</p>
+    <p class="muted">Formats acceptés : <code>.xlsx</code> ou <code>.xls</code>, onglet <strong>Inscriptions</strong>. Les colonnes sont reconnues par leur en-tête ; la correspondance reste modifiable avant import.</p>
     <p class="muted">Ré-uploader le même fichier préserve les cases cochées et commentaires déjà saisis.</p>
-    <form method="post" action="/events/{{.Event.ID}}/import" enctype="multipart/form-data" class="form-inline">
-        <input type="file" name="file" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-        <button type="submit" class="btn btn-primary">Importer</button>
+
+    <form method="post" action="/events/{{.Event.ID}}/import" enctype="multipart/form-data"
+          class="import-form" id="import-form" data-inspect-url="/events/{{.Event.ID}}/import/inspect">
+        <div class="form-inline">
+            <input type="file" name="file" id="import-file" required
+                   accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <button type="submit" class="btn btn-primary">Importer</button>
+        </div>
+
+        <label class="import-option">
+            <input type="checkbox" name="temp_dossards" id="import-temp-dossards" value="1">
+            Attribuer des dossards provisoires aux lignes sans numéro
+        </label>
+        <p class="muted import-option-help">
+            Le numéro provisoire est mémorisé par participant : un ré-import lui redonne le même,
+            ce qui préserve les cases cochées du rapport. À effacer une fois les vrais dossards connus.
+        </p>
+
+        <input type="hidden" name="mapping" id="import-mapping" value="">
+        <div id="import-mapping-zone" hidden></div>
     </form>
 </section>
+
+{{if .TempDossardsN}}
+<section class="card">
+    <h2>Dossards provisoires</h2>
+    <p><strong>{{.TempDossardsN}}</strong> inscription{{if ne .TempDossardsN 1}}s portent{{else}} porte{{end}} un numéro provisoire.</p>
+    <p class="muted">Effacer les attributions fait repartir la numérotation à neuf au prochain import — les cases cochées et commentaires rattachés aux anciens numéros seront orphelins.</p>
+    <form method="post" action="/events/{{.Event.ID}}/temp-dossards/reset" class="form-inline-tight">
+        <button type="submit" class="btn btn-ghost">Effacer les attributions</button>
+    </form>
+</section>
+{{end}}
 
 {{if .HasSchedule}}
 <section class="card">
@@ -40,4 +68,6 @@
     <a class="btn btn-primary" href="/events/{{.Event.ID}}/schedule">Saisir les horaires</a>
 </section>
 {{end}}
+
+<script src="/static/js/event_import.js"></script>
 {{end}}

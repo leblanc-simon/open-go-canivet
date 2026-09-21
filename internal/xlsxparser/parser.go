@@ -1,7 +1,6 @@
 package xlsxparser
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"strconv"
@@ -14,6 +13,8 @@ import (
 // booléens, dates) sont déjà appliquées.
 type ParsedInscription struct {
 	Dossard                 int
+	DossardTemporaire       bool
+	SourceRow               int // ligne 1-based dans le fichier, pour les messages
 	Puce                    string
 	Nom                     string
 	Prenom                  string
@@ -52,8 +53,18 @@ type ParsedInscription struct {
 
 // ParsedFile est le résultat global d'un fichier : inscriptions + courses uniques.
 type ParsedFile struct {
-	Inscriptions []ParsedInscription
-	Courses      []CourseEntry // déduit de la colonne F, unique par code
+	Inscriptions   []ParsedInscription
+	Courses        []CourseEntry // déduit de la colonne course, unique par code
+	Mapping        ColumnMapping
+	MappingSource  DetectionSource
+	SkippedRows    []SkippedRow
+	MissingDossard int // lignes retenues sans dossard dans le fichier
+}
+
+// SkippedRow décrit une ligne écartée à l'import et pourquoi.
+type SkippedRow struct {
+	Row    int    `json:"row"`
+	Reason string `json:"reason"`
 }
 
 type CourseEntry struct {
@@ -62,10 +73,18 @@ type CourseEntry struct {
 	LabelFull string
 }
 
+// Options pilote le parsing : mapping explicite (sinon détection) et
+// attribution de dossards provisoires aux lignes qui n'en portent pas.
+type Options struct {
+	Mapping      ColumnMapping
+	TempDossards bool
+}
+
 var (
 	ErrUnknownFormat = errors.New("format de fichier non reconnu (XLSX ou XLS attendu)")
 	ErrSheetMissing  = errors.New("onglet 'Inscriptions' introuvable")
-	ErrHeaderInvalid = errors.New("en-tête invalide : 'Dossard' attendu en A2")
+	ErrHeaderInvalid = errors.New("en-tête introuvable : aucune colonne reconnue")
+	ErrNoDossard     = errors.New("aucun dossard dans le fichier : activer les dossards provisoires ou corriger l'export")
 )
 
 const (
@@ -73,88 +92,153 @@ const (
 	magicXLS  = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
 )
 
-// Parse détecte le format par les magic bytes et délègue au parser approprié.
+// Parse lit un fichier avec détection automatique du mapping et exige que les
+// dossards soient présents.
 func Parse(data []byte) (*ParsedFile, error) {
-	switch {
-	case bytes.HasPrefix(data, []byte(magicXLSX)):
-		return parseXLSX(data)
-	case bytes.HasPrefix(data, []byte(magicXLS)):
-		return parseXLS(data)
-	default:
-		return nil, ErrUnknownFormat
-	}
+	return ParseWithOptions(data, Options{})
 }
 
-// rowToInscription transforme une ligne brute (slice de cellules texte) en ParsedInscription.
-// Tolère les lignes plus courtes que 32 colonnes. Renvoie false si la ligne est vide (pas de dossard).
-func rowToInscription(row []string) (ParsedInscription, bool, error) {
-	cell := func(i int) string {
-		if i >= len(row) {
+// ParseWithOptions lit un fichier en appliquant le mapping fourni (ou celui
+// détecté à partir des en-têtes). Les lignes sans dossard sont écartées, sauf
+// si TempDossards est actif : elles sont alors marquées pour recevoir un
+// numéro provisoire (attribué par AssignTempDossards, qui a accès à la DB).
+func ParseWithOptions(data []byte, opts Options) (*ParsedFile, error) {
+	sheet, err := readSheet(data)
+	if err != nil {
+		return nil, err
+	}
+
+	mapping := opts.Mapping
+	source := SourceManual
+	if len(mapping) == 0 {
+		d := DetectMapping(sheet.Header())
+		mapping, source = d.Mapping, d.Source
+	}
+	mapping = mapping.Sanitize()
+	if err := mapping.Validate(); err != nil {
+		return nil, err
+	}
+
+	out := make([]ParsedInscription, 0, len(sheet.Rows))
+	var skipped []SkippedRow
+	missing := 0
+
+	for i, row := range sheet.DataRows() {
+		lineNo := sheet.HeaderRow + 2 + i // 1-based dans le fichier
+		if isBlankRow(row) {
+			continue
+		}
+		parsed, err := rowToInscription(row, mapping)
+		if err != nil {
+			skipped = append(skipped, SkippedRow{Row: lineNo, Reason: err.Error()})
+			continue
+		}
+		if parsed.Nom == "" && parsed.Prenom == "" {
+			skipped = append(skipped, SkippedRow{Row: lineNo, Reason: "nom et prénom vides"})
+			continue
+		}
+		if parsed.Dossard == 0 {
+			if !opts.TempDossards {
+				skipped = append(skipped, SkippedRow{Row: lineNo, Reason: "dossard absent"})
+				continue
+			}
+			parsed.DossardTemporaire = true
+			missing++
+		}
+		parsed.SourceRow = lineNo
+		out = append(out, parsed)
+	}
+
+	if len(out) == 0 && missing == 0 && len(skipped) > 0 {
+		allNoDossard := true
+		for _, s := range skipped {
+			if s.Reason != "dossard absent" {
+				allNoDossard = false
+				break
+			}
+		}
+		if allNoDossard {
+			return nil, ErrNoDossard
+		}
+	}
+
+	return &ParsedFile{
+		Inscriptions:   out,
+		Courses:        buildCourses(out),
+		Mapping:        mapping,
+		MappingSource:  source,
+		SkippedRows:    skipped,
+		MissingDossard: missing,
+	}, nil
+}
+
+// rowToInscription transforme une ligne brute en ParsedInscription selon le
+// mapping. Les colonnes hors de la ligne ou non mappées donnent une valeur vide.
+func rowToInscription(row []string, m ColumnMapping) (ParsedInscription, error) {
+	cell := func(k FieldKey) string {
+		idx, ok := m[k]
+		if !ok || idx < 0 || idx >= len(row) {
 			return ""
 		}
-		return strings.TrimSpace(row[i])
+		return strings.TrimSpace(row[idx])
 	}
 
-	dossardStr := cell(0)
-	if dossardStr == "" {
-		return ParsedInscription{}, false, nil
-	}
-	dossard, err := strconv.Atoi(dossardStr)
-	if err != nil {
-		return ParsedInscription{}, false, fmt.Errorf("dossard invalide %q: %w", dossardStr, err)
+	dossard := 0
+	if s := cell(FieldDossard); s != "" {
+		v, err := strconv.Atoi(s)
+		if err != nil {
+			return ParsedInscription{}, fmt.Errorf("dossard invalide %q", s)
+		}
+		dossard = v
 	}
 
-	courseRaw := cell(5)
-	courseCode, courseLabel, courseFull := ParseCourse(courseRaw)
-
-	chienPuceBrut := cell(11)
-	chienPuceNormalisee := NormalizePuce(chienPuceBrut)
+	courseCode, courseLabel, courseFull := ParseCourse(cell(FieldCourse))
+	chienPuceBrut := cell(FieldChienPuce)
 
 	montant := 0.0
-	if m := strings.TrimSpace(cell(17)); m != "" {
-		m = strings.ReplaceAll(m, ",", ".")
-		if v, err := strconv.ParseFloat(m, 64); err == nil {
+	if s := cell(FieldMontant); s != "" {
+		if v, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", "."), 64); err == nil {
 			montant = v
 		}
 	}
 
 	return ParsedInscription{
 		Dossard:                 dossard,
-		Puce:                    cell(1),
-		Nom:                     cell(2),
-		Prenom:                  cell(3),
-		Genre:                   cell(4),
+		Puce:                    cell(FieldPuce),
+		Nom:                     cell(FieldNom),
+		Prenom:                  cell(FieldPrenom),
+		Genre:                   cell(FieldGenre),
 		CourseRaw:               courseFull,
 		CourseCode:              courseCode,
 		CourseLabel:             courseLabel,
-		DateNaissance:           cell(6),
-		Categorie:               cell(7),
-		CategorieHandisport:     cell(8),
-		ChienNom:                cell(9),
-		ChienRace:               cell(10),
+		DateNaissance:           cell(FieldDateNaissance),
+		Categorie:               cell(FieldCategorie),
+		CategorieHandisport:     cell(FieldCategorieHandisport),
+		ChienNom:                cell(FieldChienNom),
+		ChienRace:               cell(FieldChienRace),
 		ChienPuce:               chienPuceBrut,
-		ChienPuceNormalisee:     chienPuceNormalisee,
-		ChienDateNaissance:      ParseDogDOB(cell(12)),
-		ChienSexe:               cell(13),
-		Club:                    cell(14),
-		Region:                  cell(15),
-		Regle:                   NormalizeBool(cell(16)),
+		ChienPuceNormalisee:     NormalizePuce(chienPuceBrut),
+		ChienDateNaissance:      ParseDogDOB(cell(FieldChienDateNaissance)),
+		ChienSexe:               cell(FieldChienSexe),
+		Club:                    cell(FieldClub),
+		Region:                  cell(FieldRegion),
+		Regle:                   NormalizeBool(cell(FieldRegle)),
 		Montant:                 montant,
-		LicenceValidee:          NormalizeBool(cell(18)),
-		CertificatMedicalValide: NormalizeBool(cell(19)),
-		VaccinsValides:          NormalizeBool(cell(20)),
-		Federation:              cell(21),
-		Licence:                 cell(22),
-		Adresse:                 cell(23),
-		Additional:              cell(24),
-		CodePostal:              cell(25),
-		Ville:                   cell(26),
-		Pays:                    TitleCasePays(cell(27)),
-		Telephone:               cell(28),
-		Email:                   cell(29),
-		Accompagnateur:          cell(30),
-		DateInscription:         ParseInscriptionDate(cell(31)),
-	}, true, nil
+		LicenceValidee:          NormalizeBool(cell(FieldLicenceValidee)),
+		CertificatMedicalValide: NormalizeBool(cell(FieldCertificatMedical)),
+		VaccinsValides:          NormalizeBool(cell(FieldVaccinsValides)),
+		Federation:              cell(FieldFederation),
+		Licence:                 cell(FieldLicence),
+		Adresse:                 cell(FieldAdresse),
+		Additional:              cell(FieldAdditional),
+		CodePostal:              cell(FieldCodePostal),
+		Ville:                   cell(FieldVille),
+		Pays:                    TitleCasePays(cell(FieldPays)),
+		Telephone:               cell(FieldTelephone),
+		Email:                   cell(FieldEmail),
+		Accompagnateur:          cell(FieldAccompagnateur),
+		DateInscription:         ParseInscriptionDate(cell(FieldDateInscription)),
+	}, nil
 }
 
 // buildCourses extrait la liste unique de courses vues dans les inscriptions,

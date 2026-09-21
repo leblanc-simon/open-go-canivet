@@ -15,6 +15,7 @@ type Inscription struct {
 	ID                      int64      `json:"id"`
 	EventID                 string     `json:"event_id"`
 	Dossard                 int        `json:"dossard"`
+	DossardTemporaire       int        `json:"dossard_temporaire"`
 	Puce                    string     `json:"puce,omitempty"`
 	Nom                     string     `json:"nom"`
 	Prenom                  string     `json:"prenom"`
@@ -74,7 +75,8 @@ func (s *InscriptionStore) ListByEvent(eventID string, includeRemoved bool) ([]I
 		COALESCE(federation,''), COALESCE(licence,''),
 		COALESCE(adresse,''), COALESCE(additional,''), COALESCE(code_postal,''),
 		COALESCE(ville,''), COALESCE(pays,''), COALESCE(telephone,''), COALESCE(email,''),
-		COALESCE(accompagnateur,''), date_inscription, first_imported_at, last_imported_at, is_removed
+		COALESCE(accompagnateur,''), date_inscription, first_imported_at, last_imported_at, is_removed,
+		dossard_temporaire
 		FROM inscriptions WHERE event_id = ?`
 	if !includeRemoved {
 		q += ` AND is_removed = 0`
@@ -103,7 +105,7 @@ func (s *InscriptionStore) ListByEvent(eventID string, includeRemoved bool) ([]I
 			&in.Adresse, &in.Additional, &in.CodePostal,
 			&in.Ville, &in.Pays, &in.Telephone, &in.Email,
 			&in.Accompagnateur, &dateInscription,
-			&in.FirstImportedAt, &in.LastImportedAt, &in.IsRemoved,
+			&in.FirstImportedAt, &in.LastImportedAt, &in.IsRemoved, &in.DossardTemporaire,
 		); err != nil {
 			return nil, err
 		}
@@ -168,7 +170,8 @@ func (s *InscriptionStore) querySearch(whereOrder string, args []any) ([]Inscrip
 		COALESCE(federation,''), COALESCE(licence,''),
 		COALESCE(adresse,''), COALESCE(additional,''), COALESCE(code_postal,''),
 		COALESCE(ville,''), COALESCE(pays,''), COALESCE(telephone,''), COALESCE(email,''),
-		COALESCE(accompagnateur,''), date_inscription, first_imported_at, last_imported_at, is_removed
+		COALESCE(accompagnateur,''), date_inscription, first_imported_at, last_imported_at, is_removed,
+		dossard_temporaire
 		FROM inscriptions ` + whereOrder
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
@@ -191,7 +194,7 @@ func (s *InscriptionStore) querySearch(whereOrder string, args []any) ([]Inscrip
 			&in.Adresse, &in.Additional, &in.CodePostal,
 			&in.Ville, &in.Pays, &in.Telephone, &in.Email,
 			&in.Accompagnateur, &dateInscription,
-			&in.FirstImportedAt, &in.LastImportedAt, &in.IsRemoved,
+			&in.FirstImportedAt, &in.LastImportedAt, &in.IsRemoved, &in.DossardTemporaire,
 		); err != nil {
 			return nil, err
 		}
@@ -217,7 +220,8 @@ func (s *InscriptionStore) GetByDossard(eventID string, dossard int) (*Inscripti
 		COALESCE(federation,''), COALESCE(licence,''),
 		COALESCE(adresse,''), COALESCE(additional,''), COALESCE(code_postal,''),
 		COALESCE(ville,''), COALESCE(pays,''), COALESCE(telephone,''), COALESCE(email,''),
-		COALESCE(accompagnateur,''), date_inscription, first_imported_at, last_imported_at, is_removed
+		COALESCE(accompagnateur,''), date_inscription, first_imported_at, last_imported_at, is_removed,
+		dossard_temporaire
 		FROM inscriptions WHERE event_id = ? AND dossard = ? AND is_removed = 0`
 	row := s.db.QueryRow(q, eventID, dossard)
 	var in Inscription
@@ -234,7 +238,7 @@ func (s *InscriptionStore) GetByDossard(eventID string, dossard int) (*Inscripti
 		&in.Adresse, &in.Additional, &in.CodePostal,
 		&in.Ville, &in.Pays, &in.Telephone, &in.Email,
 		&in.Accompagnateur, &dateInscription,
-		&in.FirstImportedAt, &in.LastImportedAt, &in.IsRemoved,
+		&in.FirstImportedAt, &in.LastImportedAt, &in.IsRemoved, &in.DossardTemporaire,
 	); err != nil {
 		return nil, err
 	}

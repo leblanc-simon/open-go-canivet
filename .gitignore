@@ -11,3 +11,4 @@
 .idea/
 .vscode/
 config.yaml
+*.db.bak-*

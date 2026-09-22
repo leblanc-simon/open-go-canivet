@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{.Title}} — Canivet</title>
-    <link rel="stylesheet" href="/static/css/app.css">
-    <link rel="stylesheet" href="/static/css/print.css">
+    <link rel="stylesheet" href="{{asset "/static/css/app.css"}}">
+    <link rel="stylesheet" href="{{asset "/static/css/print.css"}}">
 </head>
 <body>
     <header class="site-header">
@@ -32,7 +32,7 @@
         <span>Canivet — contrôle des inscriptions canicross</span>
         <a href="/legal">Informations RGPD</a>
     </footer>
-    <script src="/static/js/app.js"></script>
+    <script src="{{asset "/static/js/app.js"}}"></script>
 </body>
 </html>
 {{end}}
@@ -43,7 +43,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{.Title}} — Canivet</title>
-    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="{{asset "/static/css/app.css"}}">
 </head>
 <body class="auth-body">
     <main class="auth-main">

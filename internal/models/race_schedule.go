@@ -108,7 +108,7 @@ func (s *RaceScheduleStore) SetStartTime(eventID, raceCode, startTime string) er
 	if startTime == "" {
 		value = nil
 	} else {
-		if !isValidHHMM(startTime) {
+		if !IsValidHHMM(startTime) {
 			return errors.New("start_time doit être au format HH:MM")
 		}
 		value = startTime
@@ -127,7 +127,8 @@ func (s *RaceScheduleStore) SetStartTime(eventID, raceCode, startTime string) er
 	return nil
 }
 
-func isValidHHMM(s string) bool {
+// IsValidHHMM valide une heure "HH:MM" sur 24 h.
+func IsValidHHMM(s string) bool {
 	if len(s) != 5 || s[2] != ':' {
 		return false
 	}

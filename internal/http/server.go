@@ -63,7 +63,7 @@ type Server struct {
 }
 
 func NewServer(db *sql.DB, cfg Config, mail *mailer.Mailer) (*Server, error) {
-	rend, err := renderer.New(cfg.Template)
+	rend, err := renderer.New(cfg.Template, cfg.Static)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +157,15 @@ func (s *Server) routes() http.Handler {
 
 	staticSub, err := fs.Sub(s.cfg.Static, "static")
 	if err == nil {
-		r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
+		files := http.StripPrefix("/static/", http.FileServer(http.FS(staticSub)))
+		r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			// L'URL versionnée par le helper `asset` change à chaque modification
+			// du fichier : son contenu peut donc être caché sans limite.
+			if req.URL.Query().Get("v") != "" {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			files.ServeHTTP(w, req)
+		}))
 	}
 
 	// === Routes publiques ===
@@ -221,7 +229,7 @@ func (s *Server) routes() http.Handler {
 		r.Post("/events/{id}/import/inspect", s.handleEventImportInspect)
 		r.Post("/events/{id}/import/renumber-plan", s.handleEventImportRenumberPlan)
 		r.Post("/events/{id}/temp-dossards/reset", s.handleTempDossardsReset)
-		r.Post("/events/{id}/races/{code}", s.handleRaceUpdate)
+		r.Post("/events/{id}/races", s.handleRacesBulkUpdate)
 		r.Post("/events/{id}/races/{code}/long-course", s.handleRaceOptionToggle("long"))
 		r.Post("/events/{id}/races/{code}/cadet-watch", s.handleRaceOptionToggle("cadet"))
 

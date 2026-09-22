@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -43,23 +44,91 @@ func (s *Server) handleEventSchedule(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) handleRaceUpdate(w http.ResponseWriter, r *http.Request) {
+// handleRacesBulkUpdate enregistre les horaires de toutes les courses en une
+// seule requête. Les champs race_code et start_time arrivent sous forme de
+// tableaux parallèles (ordre du DOM). Un champ "only" limite l'enregistrement à
+// une seule course : c'est le bouton par ligne, qui partage le même formulaire.
+func (s *Server) handleRacesBulkUpdate(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	code := chi.URLParam(r, "code")
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
-	if err := s.races.SetStartTime(id, code, r.PostForm.Get("start_time")); err != nil {
-		http.Redirect(w, r, fmt.Sprintf("/events/%s/schedule?error=%s", id, urlEncode(err.Error())), http.StatusSeeOther)
+	codes := r.PostForm["race_code"]
+	times := r.PostForm["start_time"]
+	if len(codes) != len(times) {
+		s.redirectSchedule(w, r, id, "", "Formulaire incohérent, rechargez la page")
 		return
 	}
-	s.hub.Broadcast(id, WSMessage{
-		Type:    "race_schedule_updated",
-		Payload: map[string]string{"race_code": code, "start_time": r.PostForm.Get("start_time")},
-	})
+	only := r.PostForm.Get("only")
+
+	races, err := s.races.ListByEvent(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	current := make(map[string]string, len(races))
+	for _, race := range races {
+		if race.StartTime != nil {
+			current[race.RaceCode] = *race.StartTime
+		} else {
+			current[race.RaceCode] = ""
+		}
+	}
+
+	// Tout valider avant d'écrire : une saisie invalide ne doit pas laisser la
+	// moitié des horaires enregistrés.
+	type change struct{ code, startTime string }
+	changes := make([]change, 0, len(codes))
+	for i, code := range codes {
+		if only != "" && code != only {
+			continue
+		}
+		prev, known := current[code]
+		if !known {
+			s.redirectSchedule(w, r, id, "", fmt.Sprintf("Course inconnue : %s", code))
+			return
+		}
+		startTime := strings.TrimSpace(times[i])
+		if startTime != "" && !models.IsValidHHMM(startTime) {
+			s.redirectSchedule(w, r, id, "", fmt.Sprintf("Horaire invalide pour %s : %s", code, startTime))
+			return
+		}
+		if startTime == prev {
+			continue
+		}
+		changes = append(changes, change{code: code, startTime: startTime})
+	}
+
+	for _, c := range changes {
+		if err := s.races.SetStartTime(id, c.code, c.startTime); err != nil {
+			s.redirectSchedule(w, r, id, "", err.Error())
+			return
+		}
+		s.hub.Broadcast(id, WSMessage{
+			Type:    "race_schedule_updated",
+			Payload: map[string]string{"race_code": c.code, "start_time": c.startTime},
+		})
+	}
+
+	if len(changes) == 0 {
+		s.redirectSchedule(w, r, id, "Aucun horaire modifié", "")
+		return
+	}
 	s.invalidateEventReport(id)
-	http.Redirect(w, r, fmt.Sprintf("/events/%s/schedule?flash=%s", id, urlEncode("Horaire enregistré")), http.StatusSeeOther)
+	msg := fmt.Sprintf("%d horaires enregistrés", len(changes))
+	if len(changes) == 1 {
+		msg = "Horaire enregistré"
+	}
+	s.redirectSchedule(w, r, id, msg, "")
+}
+
+func (s *Server) redirectSchedule(w http.ResponseWriter, r *http.Request, eventID, flash, errMsg string) {
+	key, msg := "flash", flash
+	if errMsg != "" {
+		key, msg = "error", errMsg
+	}
+	http.Redirect(w, r, fmt.Sprintf("/events/%s/schedule?%s=%s", eventID, key, urlEncode(msg)), http.StatusSeeOther)
 }
 
 func (s *Server) apiRacesList(w http.ResponseWriter, r *http.Request) {

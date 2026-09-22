@@ -21,6 +21,7 @@
 
 {{if .Races}}
 <div class="card">
+    <form method="post" action="/events/{{.Event.ID}}/races" id="schedule-bulk"></form>
     <table class="data-table">
         <thead>
             <tr>
@@ -38,21 +39,22 @@
                 <td>{{.RaceLabel}}</td>
                 <td class="muted">{{.RaceLabelFull}}</td>
                 <td>
-                    <form method="post" action="/events/{{$.Event.ID}}/races/{{.RaceCode}}" class="form-inline-tight">
-                        <input type="time" name="start_time" value="{{if .StartTime}}{{.StartTime}}{{end}}">
-                        <button type="submit" class="btn btn-ghost">Enregistrer</button>
-                    </form>
+                    <div class="form-inline-tight">
+                        <input type="hidden" form="schedule-bulk" name="race_code" value="{{.RaceCode}}">
+                        <input type="time" form="schedule-bulk" name="start_time" value="{{if .StartTime}}{{.StartTime}}{{end}}" aria-label="Heure de départ {{.RaceLabel}}">
+                        <button type="submit" form="schedule-bulk" name="only" value="{{.RaceCode}}" class="btn btn-ghost">Enregistrer</button>
+                    </div>
                 </td>
                 <td>
                     <form method="post" action="/events/{{$.Event.ID}}/races/{{.RaceCode}}/long-course" class="form-inline-tight">
                         <input type="hidden" name="value" value="{{if .IsLongCourse}}0{{else}}1{{end}}">
-                        <button type="submit" class="btn btn-ghost{{if .IsLongCourse}} btn-active{{end}}" title="Marquer comme longue course">
+                        <button type="submit" class="btn btn-ghost{{if .IsLongCourse}} btn-active{{end}}" aria-pressed="{{if .IsLongCourse}}true{{else}}false{{end}}" title="Marquer comme longue course">
                             {{if .IsLongCourse}}✓ Longue course{{else}}Longue course{{end}}
                         </button>
                     </form>
                     <form method="post" action="/events/{{$.Event.ID}}/races/{{.RaceCode}}/cadet-watch" class="form-inline-tight">
                         <input type="hidden" name="value" value="{{if .CadetWatch}}0{{else}}1{{end}}">
-                        <button type="submit" class="btn btn-ghost{{if .CadetWatch}} btn-active{{end}}" title="Surveiller les cadets dans cette course">
+                        <button type="submit" class="btn btn-ghost{{if .CadetWatch}} btn-active{{end}}" aria-pressed="{{if .CadetWatch}}true{{else}}false{{end}}" title="Surveiller les cadets dans cette course">
                             {{if .CadetWatch}}✓ Surv. cadet{{else}}Surv. cadet{{end}}
                         </button>
                     </form>
@@ -61,6 +63,10 @@
             {{end}}
         </tbody>
     </table>
+    <div class="schedule-bulk-bar">
+        <p class="muted">Saisissez toutes les heures puis enregistrez-les en une seule fois.</p>
+        <button type="submit" form="schedule-bulk" class="btn btn-primary">Enregistrer tous les horaires</button>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">

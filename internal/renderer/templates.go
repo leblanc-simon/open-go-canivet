@@ -1,24 +1,31 @@
 package renderer
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 type Renderer struct {
 	source fs.FS
+	static fs.FS
 	funcs  template.FuncMap
+	hashes sync.Map
 }
 
 // New ne parse rien : les templates sont (re)construits à chaque Render pour
 // isoler les `{{define "content"}}` propres à chaque page, sans utiliser Clone()
 // qui se combine mal avec l'analyse d'échappement de html/template.
-func New(source fs.FS) (*Renderer, error) {
+func New(source, static fs.FS) (*Renderer, error) {
+	r := &Renderer{source: source, static: static}
 	funcs := template.FuncMap{
+		"asset": r.assetURL,
 		"frenchDate": func(iso string) string {
 			if len(iso) < 10 {
 				return iso
@@ -51,7 +58,24 @@ func New(source fs.FS) (*Renderer, error) {
 			return template.HTML(b.String())
 		},
 	}
-	return &Renderer{source: source, funcs: funcs}, nil
+	r.funcs = funcs
+	return r, nil
+}
+
+// assetURL suffixe l'URL d'un fichier statique d'un hash court de son contenu,
+// pour que le navigateur re-télécharge à la moindre modification sans purge
+// manuelle. Le FS étant embarqué, le hash est figé pour la vie du processus.
+func (r *Renderer) assetURL(path string) string {
+	if v, ok := r.hashes.Load(path); ok {
+		return v.(string)
+	}
+	url := path
+	if data, err := fs.ReadFile(r.static, strings.TrimPrefix(path, "/")); err == nil {
+		sum := sha256.Sum256(data)
+		url = path + "?v=" + hex.EncodeToString(sum[:4])
+	}
+	r.hashes.Store(path, url)
+	return url
 }
 
 // Render construit le set de templates pour la page demandée (layout.html +

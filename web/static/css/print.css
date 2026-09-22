@@ -6,6 +6,7 @@
 @media print {
     :root { --bg: #fff; }
     body { background: #fff; color: #000; }
+
     .site-header,
     .site-footer,
     .no-print { display: none !important; }
@@ -14,6 +15,7 @@
     .site-main {
         margin: 0;
         padding: 0;
+        width: 100%;
         max-width: none;
     }
 
@@ -21,9 +23,10 @@
         margin: 0 0 1rem 0;
         padding-bottom: 0.5rem;
         border-bottom: 2px solid #000;
+
+        h1 { margin: 0 0 0.25rem 0; font-size: 1.4rem; }
+        p { margin: 0; font-size: 0.95rem; }
     }
-    .report-header h1 { margin: 0 0 0.25rem 0; font-size: 1.4rem; }
-    .report-header p { margin: 0; font-size: 0.95rem; }
 
     .report-section {
         box-shadow: none;
@@ -35,30 +38,46 @@
         padding: 0.75rem 1rem;
         page-break-inside: avoid;
         break-inside: avoid;
+
+        &.sev-error { border-left-color: #000; }
+        &.sev-warn  { border-left-color: #555; }
+
+        & + .report-section { page-break-before: auto; }
     }
-    .report-section.sev-error { border-left-color: #000; }
-    .report-section.sev-warn  { border-left-color: #555; }
-    .report-section + .report-section { page-break-before: auto; }
 
     .report-table {
         font-size: 9.5pt;
         border: 1px solid #000;
+
+        th,
+        td {
+            padding: 0.3rem 0.5rem;
+            border: 1px solid #888;
+        }
+
+        thead { display: table-header-group; }
+        tbody tr:nth-child(even) { background: #f5f5f5; }
+
+        tbody tr.row-done td {
+            color: #555;
+
+            &::before {
+                content: "✓ ";
+                color: #000;
+                font-weight: 700;
+            }
+        }
     }
-    .report-table th,
-    .report-table td {
-        padding: 0.3rem 0.5rem;
-        border: 1px solid #888;
-    }
-    .report-table thead { display: table-header-group; }
-    .report-table tbody tr:nth-child(even) { background: #f5f5f5; }
 
     .row-sev-error { background: #eee !important; }
     .row-sev-warn  { background: #f5f5f5 !important; }
 
-    .section-header .note {
-        background: #f5f5f5;
-        border-left: 2px solid #000;
-        color: #000;
+    .section-header {
+        .note {
+            background: #f5f5f5;
+            border-left: 2px solid #000;
+            color: #000;
+        }
     }
 
     h1 { font-size: 14pt; }
@@ -69,17 +88,9 @@
     .col-done,
     .col-comment { display: none !important; }
 
-    .report-table tbody tr.row-done td {
-        color: #555;
-    }
-    .report-table tbody tr.row-done td::before {
-        content: "✓ ";
-        color: #000;
-        font-weight: 700;
-    }
-
     tr.row-comment {
         background: #fafafa;
+
+        td { font-size: 9pt; }
     }
-    tr.row-comment td { font-size: 9pt; }
 }

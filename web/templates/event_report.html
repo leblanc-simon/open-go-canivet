@@ -9,7 +9,7 @@
     <div class="header-actions">
         <label class="filter-toggle"><input type="checkbox" id="filter-done"> Masquer traités</label>
         <button type="button" class="btn btn-ghost" id="print-btn">🖨 Imprimer</button>
-        <a class="btn btn-ghost" href="/events/{{.Event.ID}}/share">Partager</a>
+        <a class="btn btn-ghost" href="/events/{{.Event.ID}}/share">🔗 Partager</a>
         <a class="btn btn-ghost" href="/events/{{.Event.ID}}">← Événement</a>
     </div>
 </section>
@@ -126,6 +126,6 @@
 
 </div>
 
-<script src="/static/js/ws-client.js"></script>
-<script src="/static/js/report.js"></script>
+<script src="{{asset "/static/js/ws-client.js"}}"></script>
+<script src="{{asset "/static/js/report.js"}}"></script>
 {{end}}

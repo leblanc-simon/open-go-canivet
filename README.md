@@ -22,7 +22,7 @@ Le projet intègre également un **Cahier de consignation** (chiens mordeurs, in
 
 | Domaine | Technologie |
 |---|---|
-| Langage | Go 1.25+ (imposé par `excelize/v2`) |
+| Langage | Go 1.26+ (imposé par `golang.org/x/*` et `modernc.org/sqlite`) |
 | Base de données | SQLite 3 via `modernc.org/sqlite` |
 | Router HTTP | `github.com/go-chi/chi/v5` |
 | WebSocket | `github.com/coder/websocket` |

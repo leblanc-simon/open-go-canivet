@@ -10,7 +10,7 @@ Spécification complète : [`specs/analyse.md`](specs/analyse.md) (v2 + §17 RGP
 
 ## Stack
 
-- **Go 1.25+** (version minimale imposée par `excelize/v2`)
+- **Go 1.26+** (version minimale imposée par `golang.org/x/*` et `modernc.org/sqlite`)
 - **SQLite 3** via `modernc.org/sqlite` (driver cgo-free — facilite le build et la distribution)
 - Router HTTP : `github.com/go-chi/chi/v5`
 - WebSocket : `github.com/coder/websocket` (ex-nhooyr)

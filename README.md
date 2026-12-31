@@ -106,8 +106,11 @@ make test-cover   # couverture
 make ci           # fmt-check + vet + test -race
 make fmt          # gofmt -w .
 make sample       # génère testdata/canivet-sample.xlsx
+make release      # binaires statiques linux/darwin/windows dans build/
 make clean        # supprime bin/ et la DB
 ```
+
+Pousser un tag (`v1.2.3` ou `1.2.3`) déclenche `.github/workflows/release.yml` : `make ci`, puis `make release`, puis une release GitHub portant les binaires.
 
 Fixture de test réelle : `testdata/canicross-darleux.xls` (258 inscriptions, 4 courses). Voir `internal/xlsxparser/fixture_test.go` pour les invariants attendus.
 

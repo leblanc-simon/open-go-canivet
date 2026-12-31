@@ -1,4 +1,4 @@
-.PHONY: build run test test-race test-verbose test-cover fmt fmt-check vet tidy clean ci sample
+.PHONY: build run test test-race test-verbose test-cover fmt fmt-check vet tidy clean ci sample release
 
 BINARY  := bin/canivet
 PKG     := ./cmd/server
@@ -6,9 +6,23 @@ DB_PATH := ./canicross.db
 ADDR    := :8080
 BASEURL := http://localhost:8080
 
+VERSION   := $(shell git describe --tags --abbrev=0 2>/dev/null || echo "develop")
+PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
+
 build:
 	@mkdir -p bin
 	go build -o $(BINARY) $(PKG)
+
+# Binaires statiques publiés par .github/workflows/release.yml.
+release:
+	@mkdir -p build
+	@set -e; for platform in $(PLATFORMS); do \
+		os=$${platform%/*}; arch=$${platform#*/}; ext=; \
+		if [ "$$os" = windows ]; then ext=.exe; fi; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags="-s -w" \
+			-o build/open-go-canivet-$(VERSION)-$$os-$$arch$$ext $(PKG); \
+	done
+	@echo "Release $(VERSION) done"
 
 run:
 	go run $(PKG) -addr=$(ADDR) -db=$(DB_PATH) -base-url=$(BASEURL)

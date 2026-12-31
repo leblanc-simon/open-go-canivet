@@ -1,4 +1,5 @@
 /bin/
+/build/
 /specs/*.xls
 /specs/*.xlsx
 /testdata/*

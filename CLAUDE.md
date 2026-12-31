@@ -74,6 +74,7 @@ make test-race    # go test -race ./...
 make ci           # fmt-check + vet + test -race
 make sample       # génère testdata/canivet-sample.xlsx via cmd/gen-sample
 make fmt          # gofmt -w .
+make release      # binaires statiques dans build/ (publiés par release.yml à la pose d'un tag)
 
 # Configuration : YAML (cleanenv) + variables d'environnement (préfixe OGC_).
 # Voir config.example.yaml ; copier en config.yaml puis adapter. L'env écrase le YAML.
